@@ -9,8 +9,8 @@ import { formatSessionHeaderValue } from '../session.js'
 
 test('patch manifest declares both modules enabled by default with expected ids', async () => {
   const text = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
-  assert.match(text, /id: multimodal\s*\n\s*name: 'multimodal-support'/)
-  assert.match(text, /id: opencode-session-header\s*\n\s*name: 'multimodal-support'/)
+  assert.match(text, /id: multimodal\s*\n\s*name: 'dsh-multimodal-support'/)
+  assert.match(text, /id: opencode-session-header\s*\n\s*name: 'dsh-multimodal-support'/)
   assert.doesNotMatch(text, /disabled:\s*true/)
 })
 

@@ -1,4 +1,4 @@
-# multimodal-support
+# dsh-multimodal-support
 
 为 **DeepSeek Harness (DSH)** 的 **OpenCode Go** 与 **Kimi Code** 模型提供原生视频、音频输入，无需修改 DSH 内核文件。
 
@@ -32,10 +32,10 @@ headers:
 
 ```sh
 # 从 GitHub 安装（desktop 用户可换成 --profile desktop）
-dsh plugin --profile web add github:ayst-z/multimodal-support
+dsh plugin --profile web add github:ayst-z/dsh-multimodal-support
 
 # 或从 v1.0.0 Release 预打包文件安装
-dsh plugin --profile web add https://github.com/ayst-z/multimodal-support/releases/download/v1.0.0/multimodal-support-1.0.0.tgz
+dsh plugin --profile web add https://github.com/ayst-z/dsh-multimodal-support/releases/download/v1.0.0/dsh-multimodal-support-1.0.0.tgz
 ```
 
 也可以在 DSH 的「插件 → 添加插件」里直接填仓库地址安装。开启 HMR 时无需重启。

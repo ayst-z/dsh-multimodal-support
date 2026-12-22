@@ -1,9 +1,9 @@
 window.__ModuleLoader__.load({
-  id: 'multimodal-support',
+  id: 'dsh-multimodal-support',
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const NS = 'multimodal-support'
+    const NS = 'dsh-multimodal-support'
     const EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'aac', 'mp4', 'mov', 'avi'])
     const ACCEPT = '.mp3,.wav,.m4a,.aac,.mp4,.mov,.avi,audio/mpeg,audio/wav,audio/mp4,audio/aac,video/mp4,video/quicktime,video/x-msvideo'
     const MESSAGES = {
@@ -78,10 +78,10 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         const cleanups = [ctx.locale.register(NS, 'en', MESSAGES.en), ctx.locale.register(NS, 'zh', MESSAGES.zh)]
-        ctx.effect(() => () => { for (const fn of cleanups.reverse()) fn() }, 'multimodal-support: client strings')
+        ctx.effect(() => () => { for (const fn of cleanups.reverse()) fn() }, 'dsh-multimodal-support: client strings')
         ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
           name: 'conversation.input.left',
-          id: 'multimodal-support-picker',
+          id: 'dsh-multimodal-support-picker',
           order: 20,
           inject: () => ({ translate: ctx.locale.bind(NS), conversation: ctx.get('conversation') }),
         }, MediaPicker))

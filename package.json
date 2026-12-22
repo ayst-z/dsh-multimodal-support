@@ -1,5 +1,5 @@
 {
-  "name": "multimodal-support",
+  "name": "dsh-multimodal-support",
   "version": "1.0.0",
   "description": "Native video and audio input bridge for OpenCode Go and Kimi Code models in DeepSeek Harness, with view_video/listen_audio tools and per-session OpenCode headers.",
   "license": "MIT",
@@ -10,11 +10,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ayst-z/multimodal-support.git"
+    "url": "git+https://github.com/ayst-z/dsh-multimodal-support.git"
   },
-  "homepage": "https://github.com/ayst-z/multimodal-support#readme",
+  "homepage": "https://github.com/ayst-z/dsh-multimodal-support#readme",
   "bugs": {
-    "url": "https://github.com/ayst-z/multimodal-support/issues"
+    "url": "https://github.com/ayst-z/dsh-multimodal-support/issues"
   },
   "keywords": [
     "dsh",
@@ -24,7 +24,8 @@
     "video",
     "audio",
     "opencode",
-    "kimi"
+    "kimi",
+    "dsh-multimodal-support"
   ],
   "exports": {
     ".": "./index.js",

@@ -1,4 +1,4 @@
-# multimodal-support
+# dsh-multimodal-support
 
 Native video and audio input for **OpenCode Go** and **Kimi Code** models in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness), without patching DSH core files.
 
@@ -45,7 +45,7 @@ When `opencode-session-header` is enabled, requests that carry a conversation `s
 From GitHub:
 
 ```sh
-dsh plugin --profile web add github:ayst-z/multimodal-support
+dsh plugin --profile web add github:ayst-z/dsh-multimodal-support
 ```
 
 (Use `--profile desktop` if your profile is `desktop`.)
@@ -53,7 +53,7 @@ dsh plugin --profile web add github:ayst-z/multimodal-support
 From a prebuilt release tarball:
 
 ```sh
-dsh plugin --profile web add https://github.com/ayst-z/multimodal-support/releases/download/v1.0.0/multimodal-support-1.0.0.tgz
+dsh plugin --profile web add https://github.com/ayst-z/dsh-multimodal-support/releases/download/v1.0.0/dsh-multimodal-support-1.0.0.tgz
 ```
 
 Or in DSH open **Plugins → Add plugin** and install the repository or local directory. Both components activate by default without a restart when HMR is enabled.
@@ -74,7 +74,7 @@ Formats: `.mp4`, `.mov`, `.avi` for video; `.mp3`, `.wav`, `.m4a`, `.aac` for au
 ## Usage
 
 1. **Mention a local path in chat.** Write a local media path in your message — `@path/to/clip.mp4`, a quoted `@"path/to/voice note.mp3"` path with spaces, a Markdown link, or an absolute path. When the current model is in the allowlist, the bridge attaches the file natively to the request. The path text stays in your message.
-2. **Let the agent inspect media itself.** Ask the agent to use `view_video({ path })` or `listen_audio({ path })`. The tool result carries a `[multimodal-support:media-tool]` marker that the bridge turns into a native media part on that `tool` message. Model and extension checks run before the file is read.
+2. **Let the agent inspect media itself.** Ask the agent to use `view_video({ path })` or `listen_audio({ path })`. The tool result carries a `[dsh-multimodal-support:media-tool]` marker that the bridge turns into a native media part on that `tool` message. Model and extension checks run before the file is read.
 3. **Use the composer button.** Click the media button to the left of the composer input and pick media files. They go through DSH's standard upload pipeline; DSH file handles in the resulting message are verified against the attachment store (path containment, byte count, and SHA-256 prefix) before being inlined.
 
 Session titles, compaction summaries, and other auxiliary LLM calls (calls carrying an LLM `purpose`) are never scanned for local media paths. HTTP/HTTPS URLs inside prose are never treated as local files to upload.

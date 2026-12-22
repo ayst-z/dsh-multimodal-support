@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Multimodal Support 全模态输入",
+    "title": "DSH Multimodal Support 全模态输入",
     "description": "为 OpenCode Go 与 Kimi Code 模型提供原生音视频输入、view_video/listen_audio 工具与每会话 OpenCode 请求头。",
     "detail": "docs/DETAIL.md"
   }

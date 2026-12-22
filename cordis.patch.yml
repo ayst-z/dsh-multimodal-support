@@ -1,11 +1,11 @@
-# multimodal-support bundle: both modules are enabled by default and independently toggleable.
+# dsh-multimodal-support bundle: both modules are enabled by default and independently toggleable.
 - insert:
     - id: multimodal
-      name: 'multimodal-support'
+      name: 'dsh-multimodal-support'
       config:
         mode: multimodal
     - id: opencode-session-header
-      name: 'multimodal-support'
+      name: 'dsh-multimodal-support'
       config:
         mode: opencode-session
         providers:

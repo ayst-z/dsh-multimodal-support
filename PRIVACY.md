@@ -1,6 +1,6 @@
 # Privacy and security review
 
-Scope: `multimodal-support` version `1.0.0` (`index.js`, `media.js`, `session.js`, `client.js`, `cordis.patch.yml`, `locale/*`, `icon.svg`, `package.json`).
+Scope: `dsh-multimodal-support` version `1.0.0` (`index.js`, `media.js`, `session.js`, `client.js`, `cordis.patch.yml`, `locale/*`, `icon.svg`, `package.json`).
 
 ## 1. Data that can leave the machine
 
@@ -35,4 +35,4 @@ Everything else is sent byte-for-byte unchanged to its original destination. The
 
 ## 5. Reporting a privacy issue
 
-Open an issue at <https://github.com/ayst-z/multimodal-support/issues>. Do not paste real API keys or private media into issues.
+Open an issue at <https://github.com/ayst-z/dsh-multimodal-support/issues>. Do not paste real API keys or private media into issues.

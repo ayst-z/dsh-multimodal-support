@@ -14,7 +14,7 @@ import { applySessionHeader } from './session.js'
 
 export { applySessionHeader } from './session.js'
 
-const FETCH_SLOT = Symbol.for('multimodal-support.fetch.v1')
+const FETCH_SLOT = Symbol.for('dsh-multimodal-support.fetch.v1')
 const TEXT_RESULT = {
   schema: { type: 'string' },
   render: (_args, value) => [{ type: 'text', text: value }],
@@ -119,7 +119,7 @@ function registerMediaTools(ctx, readLocalMedia) {
         'This video is attached natively below this tool result. Answer from direct perception of the video; do not claim you cannot see it or use frame extraction or transcription just to view it.',
       ].join('\n')
     },
-  }), 'multimodal-support: view_video')
+  }), 'dsh-multimodal-support: view_video')
 
   ctx.effect(() => ctx.tools.register({
     name: 'listen_audio',
@@ -149,7 +149,7 @@ function registerMediaTools(ctx, readLocalMedia) {
         'This audio is attached natively below this tool result. Answer from direct hearing of the audio; do not claim you cannot hear it or transcribe it just to hear it.',
       ].join('\n')
     },
-  }), 'multimodal-support: listen_audio')
+  }), 'dsh-multimodal-support: listen_audio')
 }
 
 export function apply(ctx, config = {}) {
@@ -168,6 +168,6 @@ export function apply(ctx, config = {}) {
     readLocalMedia,
     resolveCwd: directories.current,
     resolvePurpose: directories.currentPurpose,
-  })), 'multimodal-support: media request bridge')
+  })), 'dsh-multimodal-support: media request bridge')
   registerMediaTools(ctx, readLocalMedia)
 }

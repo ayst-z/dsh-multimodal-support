@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url'
 
 export const DEFAULT_MAX_AUDIO_BYTES = 20 * 1024 * 1024
 export const DEFAULT_MAX_VIDEO_BYTES = 40 * 1024 * 1024
-export const MEDIA_TOOL_TAG = '[multimodal-support:media-tool]'
-export const GUIDANCE_TAG = '[multimodal-support:native-input]'
+export const MEDIA_TOOL_TAG = '[dsh-multimodal-support:media-tool]'
+export const GUIDANCE_TAG = '[dsh-multimodal-support:native-input]'
 
 const GUIDANCE = [
   GUIDANCE_TAG,
@@ -184,7 +184,7 @@ function ensureGuidance(messages) {
 }
 
 const HANDLE_SOURCE = '\\[File "((?:\\\\.|[^"\\\\])*)" \\((\\d+) bytes, sha256:([0-9a-f]{8})\\): verbatim read-only copy saved at "((?:\\\\.|[^"\\\\])*)"\\.[^\\]]*\\]'
-const TOOL_MARKER_RE = /\[multimodal-support:media-tool\]\s*(\{[^\n]*\})/
+const TOOL_MARKER_RE = /\[dsh-multimodal-support:media-tool\]\s*(\{[^\n]*\})/
 
 export async function transformChatBody(body, readMedia, options = {}) {
   let changed = false
@@ -318,7 +318,7 @@ export function createNativeMediaFetch(baseFetch, readMedia, options = {}) {
         readLocalMedia: options.readLocalMedia,
       })
     } catch (error) {
-      options.logger?.warn?.('multimodal-support: request conversion failed; forwarding unchanged' + (error?.code ? ' (' + error.code + ')' : ''))
+      options.logger?.warn?.('dsh-multimodal-support: request conversion failed; forwarding unchanged' + (error?.code ? ' (' + error.code + ')' : ''))
       return baseFetch(input, init)
     }
     if (!result.changed) return baseFetch(input, init)
@@ -326,7 +326,7 @@ export function createNativeMediaFetch(baseFetch, readMedia, options = {}) {
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
     headers.delete('content-length')
     const serialized = JSON.stringify(body)
-    options.logger?.info?.(`multimodal-support: attached ${result.mediaCount} native media part(s) for ${body.model}`)
+    options.logger?.info?.(`dsh-multimodal-support: attached ${result.mediaCount} native media part(s) for ${body.model}`)
 
     if (input instanceof Request) return baseFetch(new Request(input, { ...init, body: serialized, headers }))
     return baseFetch(input, { ...init, body: serialized, headers })

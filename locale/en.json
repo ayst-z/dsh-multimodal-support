@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Multimodal Support",
+    "title": "DSH Multimodal Support",
     "description": "Native video/audio input for OpenCode Go and Kimi Code models with view_video/listen_audio tools and per-session OpenCode headers.",
     "detail": "docs/DETAIL.md"
   }
