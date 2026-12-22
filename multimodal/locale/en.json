@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Multimodal bridge",
-    "description": "Native video/audio bridge with view_video and listen_audio tools for OpenCode Go and Kimi Code.",
+    "description": "Native video/audio bridge across OpenAI Chat/Responses, Anthropic Messages, and Google generateContent endpoints, with view_video and listen_audio tools.",
     "detail": "docs/DETAIL.md"
   }
 }

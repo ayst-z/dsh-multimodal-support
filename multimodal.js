@@ -8,7 +8,7 @@ import {
   createNativeMediaFetch,
   mediaKindForPath,
 } from './media.js'
-import { normalizeBridgeOptions, maxBytesFor, durationVerdict } from './options.js'
+import { normalizeBridgeOptions, maxBytesFor, durationVerdict, DEFAULT_VIDEO_PROVIDERS, DEFAULT_AUDIO_PROVIDERS } from './options.js'
 import { MultimodalConfig } from './config.js'
 
 export const Config = MultimodalConfig
@@ -105,7 +105,7 @@ export function apply(ctx, rawConfig = {}) {
   if (!ctx.tools || typeof ctx.tools.register !== 'function') return
   ctx.effect(() => ctx.tools.register({
     name: 'view_video',
-    description: 'Load a local MP4, MOV, or AVI video as native video input so you can directly watch and understand its content. Use when you need to inspect a video file yourself. Works on supported OpenCode Go video chat models and Kimi Code video models.',
+    description: 'Load a local MP4, MOV, or AVI video as native video input so you can directly watch and understand its content. Use when you need to inspect a video file yourself. Works on every bridged route and model enabled for native video input.',
     parameters: {
       type: 'object', additionalProperties: false,
       properties: { path: { type: 'string', description: 'Local video path, absolute or relative to the session working directory (.mp4, .mov, .avi).' } },
@@ -120,8 +120,8 @@ export function apply(ctx, rawConfig = {}) {
       if (!raw) throw new Error('path is required')
       const current = routeOf(exec)
       if (current) {
-        const ok = (current.provider === 'opencode-go' || current.provider === 'kimi-coding') && settings._videoSet.has(String(current.model).toLowerCase())
-        if (!ok) throw new Error('Model ' + current.provider + '/' + current.model + ' is not an enabled video model on an OpenCode Go or Kimi Code route.')
+        const ok = DEFAULT_VIDEO_PROVIDERS.includes(current.provider) && settings._videoSet.has(String(current.model).toLowerCase())
+        if (!ok) throw new Error('Model ' + current.provider + '/' + current.model + ' is not an enabled video model on a bridged route.')
       }
       const cwd = cwdFor(ctx, exec)
       const full = resolve(cwd, raw.replace(/^@/, ''))
@@ -140,7 +140,7 @@ export function apply(ctx, rawConfig = {}) {
 
   ctx.effect(() => ctx.tools.register({
     name: 'listen_audio',
-    description: 'Load a local MP3, WAV, M4A, or AAC audio file as native audio input so you can directly hear and understand it. Works on OpenCode Go mimo-v2.6-flash and mimo-v2.6-pro.',
+    description: 'Load a local MP3, WAV, M4A, or AAC audio file as native audio input so you can directly hear and understand it. Works on every bridged route and model enabled for native audio input.',
     parameters: {
       type: 'object', additionalProperties: false,
       properties: { path: { type: 'string', description: 'Local audio path, absolute or relative to the session working directory (.mp3, .wav, .m4a, .aac).' } },
@@ -155,8 +155,8 @@ export function apply(ctx, rawConfig = {}) {
       if (!raw) throw new Error('path is required')
       const current = routeOf(exec)
       if (current) {
-        const ok = current.provider === 'opencode-go' && settings._audioSet.has(String(current.model).toLowerCase())
-        if (!ok) throw new Error('Model ' + current.provider + '/' + current.model + ' is not an enabled audio-capable OpenCode Go model.')
+        const ok = DEFAULT_AUDIO_PROVIDERS.includes(current.provider) && settings._audioSet.has(String(current.model).toLowerCase())
+        if (!ok) throw new Error('Model ' + current.provider + '/' + current.model + ' is not an enabled audio model on a bridged route.')
       }
       const cwd = cwdFor(ctx, exec)
       const full = resolve(cwd, raw.replace(/^@/, ''))

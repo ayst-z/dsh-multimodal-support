@@ -8,7 +8,7 @@ export const MultimodalConfig = z.object({
   attachToolResults: z.boolean().description('Attach media from view_video and listen_audio tool results.').default(true).volatile(),
   injectGuidance: z.boolean().description('Append native-perception guidance to the system prompt on converted requests.').default(true).volatile(),
   includeHistory: z.boolean().description('Include media from earlier user turns instead of only the latest user turn.').default(true).volatile(),
-  targetHosts: z.array(z.string()).description('Allowed HTTPS hostnames that may receive media bytes.').default(['opencode.ai', 'api.kimi.com']).volatile(),
+  targetHosts: z.array(z.string()).description('Allowed HTTPS hostnames that may receive media bytes.').default(['opencode.ai', 'api.kimi.com', 'api.xiaomimimo.com', 'api.minimax.cn']).volatile(),
   maxVideoSizeMiB: z.number().min(0).max(4096).description('Maximum single video size in MiB (0 = unlimited).').default(40).volatile(),
   maxAudioSizeMiB: z.number().min(0).max(1024).description('Maximum single audio size in MiB (0 = unlimited).').default(20).volatile(),
   maxVideoDurationSeconds: z.number().min(0).max(86400).description('Maximum single video duration in seconds (0 = unlimited).').default(600).volatile(),

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "多模态桥接 (multimodal)",
-    "description": "OpenCode Go 与 Kimi Code 原生音视频桥接及 view_video / listen_audio 工具。",
+    "description": "跨 OpenAI Chat/Responses、Anthropic Messages、Google generateContent 的原生音视频桥接及 view_video / listen_audio 工具。",
     "detail": "docs/DETAIL.md"
   }
 }

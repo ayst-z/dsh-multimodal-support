@@ -1,6 +1,6 @@
 # dsh-multimodal-support
 
-为 **DeepSeek Harness (DSH)** 的 **OpenCode Go** 与 **Kimi Code** 模型提供原生视频、音频输入，不改 DSH 内核文件。
+为 **DeepSeek Harness (DSH)** 的 **OpenCode Go**、**Kimi Code**、**小米 MiMo** 与 **MiniMax** 模型路由提供原生视频、音频输入，不改 DSH 内核文件。
 
 [English](README.md) | [中文](README.zh.md)
 
@@ -41,7 +41,7 @@
 | `maxAudioDurationSeconds` | `1800` | 单个音频最大时长（秒，0 = 不限） |
 | `allowUnknownDuration` | `false` | 设置了时长上限时，是否允许无法解析出时长的文件仍被内联 |
 | `maxTotalMediaSizeMiB` | `80` | 单次请求内联媒体原始字节总预算（MiB，超出预算的后续媒体跳过，0 = 不限） |
-| `targetHosts` | `['opencode.ai', 'api.kimi.com']` | 允许接收媒体字节的 HTTPS 域名列表（**添加域名即授权向其发送媒体**） |
+| `targetHosts` | `['opencode.ai', 'api.kimi.com', 'api.xiaomimimo.com', 'api.minimax.cn']` | 允许接收媒体字节的 HTTPS 域名列表（**添加域名即授权向其发送媒体**） |
 | `extraVideoModels` | `[]` | 追加的视频能力模型 ID 列表 |
 | `extraAudioModels` | `[]` | 追加的音频能力模型 ID 列表 |
 | `disabledModels` | `[]` | 强制排除桥接与工具的模型 ID 列表 |
@@ -64,17 +64,20 @@ headers:
 ```sh
 dsh plugin --profile desktop add github:ayst-z/dsh-multimodal-support
 # 或预构建包
-dsh plugin --profile desktop add https://github.com/ayst-z/dsh-multimodal-support/releases/download/v1.0.0/dsh-multimodal-support-1.0.0.tgz
+dsh plugin --profile desktop add https://github.com/ayst-z/dsh-multimodal-support/releases/download/v1.0.0/dsh-multimodal-support-1.1.0.tgz
 ```
 
-- DSH 版本要求 `^0.3.0-rc.4`（在 `0.3.0-rc.4` 实测）；需自行配好 `opencode-go` 或 `kimi-coding` 供应商与密钥，插件不创建路由也不读密钥。
-- 内置视频模型：OpenCode Go `glm-5.3-flash`、`kimi-k3`、`kimi-k3.1-pro`、`kimi-k3.1-pro-fast`、`kimi-k3.2-flash`、`mimo-v2.6-flash`、`mimo-v2.6-pro`、`minimax-m3.1-flash`、`minimax-m4`、`step-5`；Kimi Code `kimi-for-coding`、`kimi-for-coding-highspeed`、`k3`、`k3.1-pro`、`k3.1-pro-highspeed`、`k3.2-flash`（不含 `k3-256k`）。可用 `extraVideoModels` 扩展。
-- 内置音频模型：OpenCode Go `mimo-v2.6-flash`、`mimo-v2.6-pro`。可用 `extraAudioModels` 扩展。
-- 格式：视频 `.mp4/.mov/.avi`，音频 `.mp3/.wav/.m4a/.aac`。桥只改写目标 `targetHosts` 的 HTTPS `/chat/completions`。
+- DSH 版本要求 `^0.3.0-rc.4`（在 `0.3.0-rc.4` 实测）；需自行配好路由与密钥：OpenAI Chat Completions（`opencode-go`、`kimi-coding`）、OpenAI Responses（`xiaomi`）、Anthropic Messages（`opencode-go-messages`、`minimax`）、Google generateContent（`opencode-go-google`）。插件不创建路由也不读密钥。
+- 按请求 URL 自动选择协议写法：`/chat/completions` → `video_url` / `input_audio`；`/responses` → `input_video` / `input_audio`；`/messages` → Anthropic `type: "video"`（base64 source）；`/models/<id>:generateContent` 或 `:streamGenerateContent` → Google `inlineData`。
+- 只改写 `targetHosts` 内 HTTPS `POST` 的上述端点，且模型 id 必须在视频/音频名单中（不区分大小写）。
+- 视频名单（23 个 id）：OpenCode 路由 `glm-5.3-flash`、`kimi-k3`、`kimi-k3.1-pro`、`kimi-k3.1-pro-fast`、`kimi-k3.2-flash`、`mimo-v2.6-flash`、`mimo-v2.6-pro`、`mimo-v2.6-pro-ultraspeed`、`minimax-m3`、`minimax-m3.1-flash`、`minimax-m4`、`qwen3.8-max`、`qwen3.8-flash`、`qwen3.7-plus`、`qwen4-max`、`gemini-4-argon`、`step-5`；Kimi Code `kimi-for-coding`、`kimi-for-coding-highspeed`、`k3`、`k3.1-pro`、`k3.1-pro-highspeed`、`k3.2-flash`。小米 MiMo 与直连 MiniMax 路由复用同名 id。
+- 音频名单（4 个 id）：`mimo-v2.6-flash`、`mimo-v2.6-pro`、`mimo-v2.6-pro-ultraspeed`（Chat Completions `input_audio` / Responses `input_audio`）与 `gemini-4-argon`（Google `inlineData`）。可用 `extraVideoModels` / `extraAudioModels` 扩展。
+- 格式：视频 `.mp4/.mov/.avi`，音频 `.mp3/.wav/.m4a/.aac`。上传附件句柄、用户消息里的本地路径、`view_video` / `listen_audio` 工具结果走同一套大小、时长与预算限制。
+- PDF 有意不桥接：DSH/pi-ai 不序列化 PDF 内容块，本插件只承载音视频字节；因此模型设置里的 `pdf` 输入框保持不勾选，等有真正的 PDF 传输实现后再启用。
 
 ## 隐私
 
-零遥测、零第三方端点、无安装期脚本（仅一个不会随安装执行的 `test` 脚本）。媒体字节只会发往 `targetHosts` 内的 HTTPS 接口，且受大小、时长与总预算限制；常规日志不记录密钥、提示词或文件路径。详见 [PRIVACY.md](PRIVACY.md)。
+零遥测、零第三方端点、无安装期脚本（仅一个不会随安装执行的 `test` 脚本）。媒体字节只会发往 `targetHosts` 内上述端点的 HTTPS 接口，且受大小、时长与总预算限制；常规日志不记录密钥、提示词或文件路径。详见 [PRIVACY.md](PRIVACY.md)。
 
 ## 开发与测试
 

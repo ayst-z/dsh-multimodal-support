@@ -1,6 +1,6 @@
 # dsh-multimodal-support
 
-Native video and audio input for **OpenCode Go** and **Kimi Code** models in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness), without modifying DSH core files.
+Native video and audio input for **OpenCode Go**, **Kimi Code**, **Xiaomi MiMo**, and **MiniMax** routes in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness), without modifying DSH core files.
 
 [English](README.md) | [中文](README.zh.md)
 
@@ -8,7 +8,7 @@ GitHub topics: `dsh-plugin` · `deepseek-harness` · `multimodal`
 
 ## What it does
 
-- Converts referenced local media into OpenAI-compatible native content parts (`video_url` data URIs and `input_audio` base64) at the request boundary.
+- Converts referenced local media into **protocol-native** content parts at the request boundary: `video_url` / `input_audio` for OpenAI Chat Completions, `input_video` / `input_audio` for OpenAI Responses, `type: "video"` base64 blocks for Anthropic Messages, and `inlineData` for Google generateContent.
 - Registers model-callable **`view_video`** and **`listen_audio`** tools so the agent can attach local media itself.
 - Adds a composer **media picker button** that uploads through DSH's normal attachment drafts.
 - Provides **live settings forms on the Plugins page** (no restart needed) plus a per-conversation `x-opencode-session` header component.
@@ -53,7 +53,7 @@ Settings are available in three places: **Settings dialog left sidebar → `Mult
 | `attachToolResults` | `true` | boolean | Convert `view_video` / `listen_audio` markers on tool results into native parts. |
 | `injectGuidance` | `true` | boolean | Append native-perception guidance to the system prompt on converted requests. |
 | `includeHistory` | `true` | boolean | Include earlier user turns. When `false`, only the latest user turn's media and current-turn tool results are inlined (less re-uploading). |
-| `targetHosts` | `['opencode.ai', 'api.kimi.com']` | string[] | HTTPS hostnames allowed to receive media bytes. Adding a host authorizes sending local media to it. |
+| `targetHosts` | `['opencode.ai', 'api.kimi.com', 'api.xiaomimimo.com', 'api.minimax.cn']` | string[] | HTTPS hostnames allowed to receive media bytes. Adding a host authorizes sending local media to it. |
 | `maxVideoSizeMiB` | `40` | 0–4096 MiB | Per-video raw size limit. `0` = unlimited. |
 | `maxAudioSizeMiB` | `20` | 0–1024 MiB | Per-audio raw size limit. `0` = unlimited. |
 | `maxVideoDurationSeconds` | `600` | 0–86400 s | Per-video duration limit (parsed from container headers). `0` = unlimited. |
@@ -86,29 +86,31 @@ headers:
 ## Requirements
 
 - DSH version satisfying `engines.dsh`: `^0.3.0-rc.4` (verified on `0.3.0-rc.4`).
-- Configured OpenAI Chat Completions provider routes for `https://opencode.ai/inference/go/openai/v1` (`opencode-go`) or `https://api.kimi.com/coding/v1` (`kimi-coding`) with your own API credentials. The plugin does not create providers or read credentials.
+- Configured provider routes with your own credentials: OpenAI Chat Completions (`opencode-go`, `kimi-coding`), OpenAI Responses (`xiaomi`), Anthropic Messages (`opencode-go-messages`, `minimax`), Google generateContent (`opencode-go-google`). The plugin does not create providers or read credentials.
 
 ## Install
 
 ```sh
 dsh plugin --profile web add github:ayst-z/dsh-multimodal-support
 # or prebuilt release tarball
-dsh plugin --profile web add https://github.com/ayst-z/dsh-multimodal-support/releases/download/v1.0.0/dsh-multimodal-support-1.0.0.tgz
+dsh plugin --profile web add https://github.com/ayst-z/dsh-multimodal-support/releases/download/v1.0.0/dsh-multimodal-support-1.1.0.tgz
 ```
 
 Use `--profile desktop` for desktop profile users.
 
 ## Built-in model & format support
 
-- Video: OpenCode Go `glm-5.3-flash`, `kimi-k3`, `kimi-k3.1-pro`, `kimi-k3.1-pro-fast`, `kimi-k3.2-flash`, `mimo-v2.6-flash`, `mimo-v2.6-pro`, `minimax-m3.1-flash`, `minimax-m4`, `step-5`; Kimi Code `kimi-for-coding`, `kimi-for-coding-highspeed`, `k3`, `k3.1-pro`, `k3.1-pro-highspeed`, `k3.2-flash` (`k3-256k` not included).
-- Audio: OpenCode Go `mimo-v2.6-flash` and `mimo-v2.6-pro` (`input_audio.data` raw base64).
-- Formats: `.mp4`, `.mov`, `.avi` video; `.mp3`, `.wav`, `.m4a`, `.aac` audio.
-- Media bridge covers `/chat/completions` on configured `targetHosts` only (Responses, Messages, and Google endpoints are not media-rewritten; `opencode-session-header` still applies to them).
+- Bridge dispatch is automatic per request URL: `/chat/completions` → Chat Completions parts; `/responses` → Responses parts; `/messages` → Anthropic `type: "video"` blocks; `/models/<id>:generateContent` and `:streamGenerateContent` → Google `inlineData`.
+- Media bytes are rewritten only for HTTPS `POST` requests on hosts in `targetHosts` (defaults: `opencode.ai`, `api.kimi.com`, `api.xiaomimimo.com`, `api.minimax.cn`) to the four endpoint families above, and only when the model id is in the video/audio allowlist.
+- Video allowlist (23 ids): OpenCode routes `glm-5.3-flash`, `kimi-k3`, `kimi-k3.1-pro`, `kimi-k3.1-pro-fast`, `kimi-k3.2-flash`, `mimo-v2.6-flash`, `mimo-v2.6-pro`, `mimo-v2.6-pro-ultraspeed`, `minimax-m3`, `minimax-m3.1-flash`, `minimax-m4`, `qwen3.8-max`, `qwen3.8-flash`, `qwen3.7-plus`, `qwen4-max`, `gemini-4-argon`, `step-5`; Kimi Code `kimi-for-coding`, `kimi-for-coding-highspeed`, `k3`, `k3.1-pro`, `k3.1-pro-highspeed`, `k3.2-flash`. Xiaomi MiMo and direct MiniMax routes reuse the same ids (case-insensitive).
+- Audio allowlist (4 ids): `mimo-v2.6-flash`, `mimo-v2.6-pro`, `mimo-v2.6-pro-ultraspeed` (Chat Completions `input_audio` / Responses `input_audio`), and `gemini-4-argon` (Google `inlineData`). Extend both lists with `extraVideoModels` / `extraAudioModels`.
+- Formats: `.mp4`, `.mov`, `.avi` video; `.mp3`, `.wav`, `.m4a`, `.aac` audio. The same limits apply to uploaded attachment handles, scanned local paths, and `view_video` / `listen_audio` tool results.
+- PDF is intentionally not bridged: DSH/pi-ai does not serialize PDF content parts and this plugin only carries audio/video bytes. Model settings therefore leave the `pdf` input checkbox unchecked; enable it only after adding real PDF transport.
 
 ## Privacy and security
 
 - No telemetry, analytics, remote config, or runtime dependencies, and no install-time scripts.
-- Media bytes leave the machine only in HTTPS `POST .../chat/completions` requests to hosts in `targetHosts` for enabled models, under the configured size, duration, and total-budget limits. Auxiliary-purpose LLM calls (titles, compaction) and HTTP URLs in text are never scanned for local files to upload.
+- Media bytes leave the machine only in HTTPS `POST` requests to the bridged endpoint families on hosts in `targetHosts` for enabled models, under the configured size, duration, and total-budget limits. Auxiliary-purpose LLM calls (titles, compaction) and HTTP URLs in text are never scanned for local files to upload.
 - Bridge logs record only model id and attached media part count — never API keys, headers, prompt text, or file paths.
 - See [PRIVACY.md](PRIVACY.md) for the full data-flow and pre-publication audit.
 
