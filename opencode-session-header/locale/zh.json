@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "OpenCode 会话请求头",
+    "description": "为 OpenCode Go 路由注入每会话稳定的 x-opencode-session 请求头。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,4 +1,5 @@
 import { appendFileSync } from 'node:fs'
+import { normalizeSessionOptions } from './options.js'
 
 export const DEFAULT_SESSION_PROVIDERS = ['opencode-go', 'opencode-go-responses', 'opencode-go-messages', 'opencode-go-google']
 
@@ -7,26 +8,24 @@ export function formatSessionHeaderValue(prefix, sessionId) {
   return prefix + clean
 }
 
-/** Inject a stable per-conversation x-opencode-session header into matching pi-ai requests. */
-export function applySessionHeader(ctx, config = {}) {
-  const providers = Array.isArray(config?.providers) && config.providers.length > 0 ? config.providers : DEFAULT_SESSION_PROVIDERS
-  const matchHost = typeof config?.matchHost === 'string' ? config.matchHost : 'opencode.ai/inference/go'
-  const header = typeof config?.header === 'string' && config.header ? config.header : 'x-opencode-session'
-  const prefix = typeof config?.prefix === 'string' ? config.prefix : 'ses_dsh_'
-  const traceFile = typeof config?.traceFile === 'string' ? config.traceFile : ''
+export const sessionHeaderValue = formatSessionHeaderValue
 
+/** Inject a stable per-conversation header; reads volatile settings live on each request. */
+export function applySessionHeader(ctx, configOrGetter = {}) {
+  const current = () => normalizeSessionOptions(typeof configOrGetter === 'function' ? configOrGetter() : configOrGetter)
   ctx.on('llm-pi-ai/request-headers', (request, headers, next) => {
     try {
+      const cfg = current()
       const sessionId = request?.sessionId
       if (sessionId) {
-        const matchedProvider = providers.includes(request?.provider)
-        const matchedHost = matchHost !== '' && typeof request?.baseURL === 'string' && request.baseURL.includes(matchHost)
+        const matchedProvider = cfg.providers.includes(request?.provider)
+        const matchedHost = cfg.matchHost !== '' && typeof request?.baseURL === 'string' && request.baseURL.includes(cfg.matchHost)
         if (matchedProvider || matchedHost) {
-          const value = formatSessionHeaderValue(prefix, sessionId)
-          headers.set(header, value)
-          if (traceFile) {
+          const value = formatSessionHeaderValue(cfg.prefix, sessionId)
+          headers.set(cfg.header, value)
+          if (cfg.traceFile) {
             try {
-              appendFileSync(traceFile, JSON.stringify({ provider: request?.provider, baseURL: request?.baseURL, value }) + '\n', 'utf8')
+              appendFileSync(cfg.traceFile, JSON.stringify({ provider: request?.provider, baseURL: request?.baseURL, value }) + '\n', 'utf8')
             } catch {}
           }
         }

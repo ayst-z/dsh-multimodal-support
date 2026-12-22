@@ -1,7 +1,7 @@
 {
   "name": "dsh-multimodal-support",
   "version": "1.0.0",
-  "description": "Native video and audio input bridge for OpenCode Go and Kimi Code models in DeepSeek Harness, with view_video/listen_audio tools and per-session OpenCode headers.",
+  "description": "Native video and audio input bridge for OpenCode Go and Kimi Code models in DeepSeek Harness, with live bridge/size/duration settings and per-session OpenCode headers.",
   "license": "MIT",
   "author": "ayst-z",
   "type": "module",
@@ -29,19 +29,32 @@
   ],
   "exports": {
     ".": "./index.js",
+    "./multimodal": "./multimodal.js",
+    "./opencode-session-header": "./opencode-session-header.js",
     "./media": "./media.js",
     "./session": "./session.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./multimodal/locale/*.json": "./multimodal/locale/*.json",
+    "./opencode-session-header/locale/*.json": "./opencode-session-header/locale/*.json",
+    "./icon": "./icon.svg",
+    "./multimodal/icon": "./multimodal/icon.svg",
+    "./opencode-session-header/icon": "./opencode-session-header/icon.svg"
   },
   "files": [
     "index.js",
+    "multimodal.js",
+    "opencode-session-header.js",
     "media.js",
     "session.js",
+    "options.js",
+    "duration.js",
+    "config.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
+    "multimodal",
+    "opencode-session-header",
     "icon.svg",
     "README.md",
     "README.zh.md",
@@ -56,8 +69,17 @@
       "platform": "web",
       "immediately": true,
       "inject": [
-        "@deepseek-ai/dsh-client-ui-conversation"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@deepseek-ai/schemastery": "^3.20.1"
   }
 }

@@ -1,73 +1,83 @@
 # dsh-multimodal-support
 
-为 **DeepSeek Harness (DSH)** 的 **OpenCode Go** 与 **Kimi Code** 模型提供原生视频、音频输入，无需修改 DSH 内核文件。
+为 **DeepSeek Harness (DSH)** 的 **OpenCode Go** 与 **Kimi Code** 模型提供原生视频、音频输入，不改 DSH 内核文件。
 
 [English](README.md) | [中文](README.zh.md)
 
-## 功能
+## 两个组件（名字已对应，默认都开启）
 
-一个插件包包含两个可在「插件」页独立开关的组件，**两者默认都开启**：
+两行拥有各自独立的名称、图标、说明和设置表单：
 
-| 组件 id | 默认 | 功能 |
+| 行 id | 模块标识 | 默认 | 作用 |
+| --- | --- | --- | --- |
+| `dsh-multimodal` | `dsh-multimodal-support/multimodal` | **开启** | 音视频桥、view_video / listen_audio 工具、输入框媒体按钮（显示名：多模态桥接 (multimodal)） |
+| `dsh-opencode-session-header` | `dsh-multimodal-support/opencode-session-header` | **开启** | OpenCode Go 每会话稳定的 x-opencode-session 请求头 |
+
+## 设置入口（界面表单 + 配置文件）
+
+打开 DSH **「插件」页**，可以直接看到两张设置卡片（点击展开表单、改完点「保存设置」）：
+
+- **`dsh-multimodal`**（多模态桥接设置）
+- **`dsh-opencode-session-header`**（OpenCode 会话头设置）
+
+所有设置项都在 `Config` 中声明为 **`.volatile()`**：保存后**立即对运行中的桥接和工具生效，不重启也不重挂载插件**，并由官方设置服务持久化到 profile 的补丁配置。也可手动在 `cordis.patch.yml` 写 `- id: dsh-multimodal` / `config:` 覆盖。
+
+### 桥接组件 `dsh-multimodal` 的 16 项设置
+
+| 配置键 | 默认值 | 说明 |
 | --- | --- | --- |
-| `multimodal` | **开启** | 请求出口原生音视频桥接（转成 `video_url` / `input_audio`）、模型可自行调用的 `view_video` / `listen_audio` 工具、输入框媒体选择按钮 |
-| `opencode-session-header` | **开启** | 给 OpenCode Go 四条路由（Chat / Responses / Messages / Google）的请求补「每会话稳定」的 `x-opencode-session` 请求头 |
+| `enableBridge` | `true` | 媒体桥总开关（关闭时工具也拒绝调用） |
+| `autoScanUserPaths` | `true` | 是否扫描用户消息中的本地音视频路径并内联 |
+| `attachUserAttachments` | `true` | 是否把 DSH 上传附件句柄转换为原生媒体 |
+| `attachToolResults` | `true` | 是否把 view_video / listen_audio 工具结果转成原生媒体 |
+| `injectGuidance` | `true` | 转换请求时是否在系统提示中追加原生感知提示 |
+| `includeHistory` | `true` | 是否包含历史用户轮次的媒体；关闭后只附最新用户轮次和当前工具结果，减少重复上传 |
+| `maxVideoSizeMiB` | `40` | 单个视频最大体积（MiB，0 = 不限） |
+| `maxAudioSizeMiB` | `20` | 单个音频最大体积（MiB，0 = 不限） |
+| `maxVideoDurationSeconds` | `600` | 单个视频最大时长（秒，0 = 不限）。纯 JS 解析容器头，无需 ffmpeg |
+| `maxAudioDurationSeconds` | `1800` | 单个音频最大时长（秒，0 = 不限） |
+| `allowUnknownDuration` | `false` | 设置了时长上限时，是否允许无法解析出时长的文件仍被内联 |
+| `maxTotalMediaSizeMiB` | `80` | 单次请求内联媒体原始字节总预算（MiB，超出预算的后续媒体跳过，0 = 不限） |
+| `targetHosts` | `['opencode.ai', 'api.kimi.com']` | 允许接收媒体字节的 HTTPS 域名列表（**添加域名即授权向其发送媒体**） |
+| `extraVideoModels` | `[]` | 追加的视频能力模型 ID 列表 |
+| `extraAudioModels` | `[]` | 追加的音频能力模型 ID 列表 |
+| `disabledModels` | `[]` | 强制排除桥接与工具的模型 ID 列表 |
 
-插件不做语音转写、不抽帧、不起本地代理服务，只在发往目标 Chat Completions 接口的请求出口改写匹配的请求体。
+时长解析支持：MP4 / M4A / MOV（`mvhd`）、AVI（`avih`）、WAV（码率与数据长度）、MP3（逐帧遍历）、AAC ADTS（帧遍历），全部在本地内存中完成。
 
-## 使用前提
+### 会话头组件 `dsh-opencode-session-header` 的 5 项设置
 
-- DSH 版本满足 `^0.3.0-rc.4`（已在 `0.3.0-rc.4` 实测）。
-- 已在 DSH 配好指向 `https://opencode.ai/inference/go/openai/v1` 的 OpenAI Chat Completions 路由（工具判断要求 provider id 为 `opencode-go`）或指向 `https://api.kimi.com/coding/v1` 的 `kimi-coding` 路由，并自行配置好 API 密钥。插件不创建供应商、不读取或生成密钥。
-- 建议给 OpenCode Go 各路由保留一个静态兜底请求头，防止无会话 ID 的辅助请求（如生成会话标题）缺少该头：
+`providers`（默认四条 OpenCode Go 路由）、`matchHost`（默认 `opencode.ai/inference/go`，空字符串只按 provider 匹配）、`header`（默认 `x-opencode-session`）、`prefix`（默认 `ses_dsh_`）、`traceFile`（默认空字符串关闭日志）。
+
+建议在 OpenCode Go 路由配置里保留静态兜底头（供无会话 ID 的标题生成等辅助请求使用）：
 
 ```yaml
 headers:
   x-opencode-session: ses_dsh_static_fallback
 ```
 
-`opencode-session-header` 默认开启后，带会话 ID 的对话请求会被改写成该对话固定的 `ses_dsh_<session-id>`；无会话 ID 的辅助请求保留上面的静态头。
-
-## 安装
+## 安装与支持范围
 
 ```sh
-# 从 GitHub 安装（desktop 用户可换成 --profile desktop）
-dsh plugin --profile web add github:ayst-z/dsh-multimodal-support
-
-# 或从 v1.0.0 Release 预打包文件安装
-dsh plugin --profile web add https://github.com/ayst-z/dsh-multimodal-support/releases/download/v1.0.0/dsh-multimodal-support-1.0.0.tgz
+dsh plugin --profile desktop add github:ayst-z/dsh-multimodal-support
+# 或预构建包
+dsh plugin --profile desktop add https://github.com/ayst-z/dsh-multimodal-support/releases/download/v1.0.0/dsh-multimodal-support-1.0.0.tgz
 ```
 
-也可以在 DSH 的「插件 → 添加插件」里直接填仓库地址安装。开启 HMR 时无需重启。
-
-## 支持模型与格式
-
-- 视频（`video_url` data URI）：
-  - OpenCode Go `opencode-go` 路由：`glm-5.3-flash`、`kimi-k3`、`kimi-k3.1-pro`、`kimi-k3.1-pro-fast`、`mimo-v2.6-flash`、`mimo-v2.6-pro`、`minimax-m3.1-flash`、`minimax-m4`、`step-5`。
-  - Kimi Code `kimi-coding` 路由：`kimi-for-coding`、`kimi-for-coding-highspeed`、`k3`、`k3.1-pro`、`k3.1-pro-highspeed`、`k3.2-flash`（不含 `k3-256k`）。
-- 音频（`input_audio` 原始 Base64）：仅 OpenCode Go `mimo-v2.6-flash` 与 `mimo-v2.6-pro`。
-- 格式与上限：视频 `.mp4/.mov/.avi` 单个最大 40 MiB；音频 `.mp3/.wav/.m4a/.aac` 单个最大 20 MiB。超限或校验失败的文件不会内联发送。
-- 媒体桥只拦截 `https://opencode.ai` 和 `https://api.kimi.com` 的 `/chat/completions` HTTPS 请求；Responses、Messages、Google 协议的接口不做媒体改写（会话头组件仍覆盖它们）。
-
-## 三种用法
-
-1. 消息里直接写本地音视频路径（`@路径`、带空格的引号路径、Markdown 链接、绝对路径均可），模型在白名单内时自动以原生媒体附上。
-2. 让模型自己调用 `view_video({ path })` 或 `listen_audio({ path })`，工具结果里的标记会被桥接转成该 `tool` 消息上的原生媒体内容。
-3. 点输入框左侧媒体按钮选择文件，走 DSH 正常上传附件流程；DSH 文件句柄在转成原生媒体前会校验附件库路径范围、字节数和 SHA-256 前缀。
-
-带 `purpose` 的辅助调用（会话标题、上下文压缩等）不扫描路径；正文里的 `http(s)://` 链接不会被当成本地文件上传。
+- DSH 版本要求 `^0.3.0-rc.4`（在 `0.3.0-rc.4` 实测）；需自行配好 `opencode-go` 或 `kimi-coding` 供应商与密钥，插件不创建路由也不读密钥。
+- 内置视频模型：OpenCode Go `glm-5.3-flash`、`kimi-k3`、`kimi-k3.1-pro`、`kimi-k3.1-pro-fast`、`mimo-v2.6-flash`、`mimo-v2.6-pro`、`minimax-m3.1-flash`、`minimax-m4`、`step-5`；Kimi Code `kimi-for-coding`、`kimi-for-coding-highspeed`、`k3`、`k3.1-pro`、`k3.1-pro-highspeed`、`k3.2-flash`（不含 `k3-256k`）。可用 `extraVideoModels` 扩展。
+- 内置音频模型：OpenCode Go `mimo-v2.6-flash`、`mimo-v2.6-pro`。可用 `extraAudioModels` 扩展。
+- 格式：视频 `.mp4/.mov/.avi`，音频 `.mp3/.wav/.m4a/.aac`。桥只改写目标 `targetHosts` 的 HTTPS `/chat/completions`。
 
 ## 隐私
 
-- 零遥测、零第三方端点、零运行时依赖、无安装脚本。
-- 媒体字节只会发往 `opencode.ai` 或 `api.kimi.com` 的 HTTPS Chat Completions 请求，且必须是白名单模型、确实引用到了可读本地媒体文件。
-- 常规日志只记录模型 id 和附加媒体数量，不记录 API Key、请求头、提示词或本地文件路径。
-- 完整审查见 [PRIVACY.md](PRIVACY.md)。
+零遥测、零第三方端点、无安装期脚本（仅一个不会随安装执行的 `test` 脚本）。媒体字节只会发往 `targetHosts` 内的 HTTPS 接口，且受大小、时长与总预算限制；常规日志不记录密钥、提示词或文件路径。详见 [PRIVACY.md](PRIVACY.md)。
 
-## 测试与许可
+## 开发与测试
 
 ```sh
-node --test
+npm install
+npm test
 ```
 
-MIT License，代码为本仓库原创实现。
+MIT License © 2026 ayst-z，代码为本仓库原创实现。

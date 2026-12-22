@@ -1,16 +1,8 @@
-# dsh-multimodal-support bundle: both modules are enabled by default and independently toggleable.
+# dsh-multimodal-support bundle: both components enabled by default and independently configurable.
 - insert:
-    - id: multimodal
-      name: 'dsh-multimodal-support'
-      config:
-        mode: multimodal
-    - id: opencode-session-header
-      name: 'dsh-multimodal-support'
-      config:
-        mode: opencode-session
-        providers:
-          - opencode-go
-          - opencode-go-responses
-          - opencode-go-messages
-          - opencode-go-google
-        matchHost: opencode.ai/inference/go
+    - id: dsh-multimodal
+      name: 'dsh-multimodal-support/multimodal'
+      config: {}
+    - id: dsh-opencode-session-header
+      name: 'dsh-multimodal-support/opencode-session-header'
+      config: {}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Multimodal bridge",
+    "description": "Native video/audio bridge with view_video and listen_audio tools for OpenCode Go and Kimi Code.",
+    "detail": "docs/DETAIL.md"
+  }
+}

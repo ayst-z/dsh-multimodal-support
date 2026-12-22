@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "OpenCode session header",
+    "description": "Per-conversation x-opencode-session request header for OpenCode Go routes.",
+    "detail": "docs/DETAIL.md"
+  }
+}

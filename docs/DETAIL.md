@@ -1,21 +1,23 @@
-# Multimodal Support 说明
+# DSH Multimodal Support 说明
 
-为 OpenCode Go 与 Kimi Code 的受支持模型提供原生视频、音频输入，不改 DSH 内核文件。
+为 OpenCode Go 与 Kimi Code 受支持模型提供原生视频、音频输入与每会话 OpenCode 请求头，不改 DSH 内核。
 
-## 两个组件（默认都开启）
+## 组件（默认都开启，名字带 dsh- 对应）
 
-- **`multimodal`**：在发往 `opencode.ai` 或 `api.kimi.com` 的 HTTPS `/chat/completions` 请求出口，把本地引用的媒体或工具标记转成原生 `video_url` / `input_audio`。同时注册 `view_video`、`listen_audio` 工具和输入框媒体按钮。
-- **`opencode-session-header`**：在 `llm-pi-ai/request-headers` 阶段为 OpenCode Go 四条路由补上每个对话固定的 `x-opencode-session` 请求头；无会话 ID 的辅助请求保留路由静态兜底头。
+- **`dsh-multimodal`**（模块 `dsh-multimodal-support/multimodal`）：音视频桥接、`view_video` / `listen_audio` 工具与输入框媒体按钮。
+- **`dsh-opencode-session-header`**（模块 `dsh-multimodal-support/opencode-session-header`）：OpenCode Go 路由的每会话 `x-opencode-session` 头。
 
-两个组件互不依赖，可在「插件」页单独关闭其中一个。
+## 设置（插件页两张设置卡片，保存即生效）
 
-## 支持范围与限制
+在「插件」页展开 `dsh-multimodal` 或 `dsh-opencode-session-header` 设置卡片即可修改：
 
-- 视频模型：OpenCode Go 9 个（`glm-5.3-flash`、`kimi-k3`、`kimi-k3.1-pro`、`kimi-k3.1-pro-fast`、`mimo-v2.6-flash`、`mimo-v2.6-pro`、`minimax-m3.1-flash`、`minimax-m4`、`step-5`）和 Kimi Code 6 个（`kimi-for-coding`、`kimi-for-coding-highspeed`、`k3`、`k3.1-pro`、`k3.1-pro-highspeed`、`k3.2-flash`）。
-- 音频模型：仅 OpenCode Go `mimo-v2.6-flash`、`mimo-v2.6-pro`。
-- 上限：视频 40 MiB、音频 20 MiB。仅处理本地文件，不拉取外部 URL 媒体，不做转写或抽帧。
-- 不覆盖 OpenCode Go 的 Responses、Messages、Google 接口的媒体改写，也不覆盖未列出的模型。
+- 桥接：总开关、路径扫描、附件转换、工具媒体结果、历史轮次是否附带、感知提示、目标域名名单。
+- 上限：单视频体积（默认 40 MiB）、单音频体积（默认 20 MiB）、单视频最大时长（默认 600 秒）、单音频最大时长（默认 1800 秒，0 均为不限）、未知时长是否放行、单次请求媒体总体积上限（默认 80 MiB）。
+- 模型名单：额外视频模型、额外音频模型、排除模型列表。
+- 会话头：作用路由、匹配地址、请求头名、前缀、调试日志路径（默认关闭）。
+
+全部字段均为 `.volatile()` 实时设置，保存立即生效、无需重启。
 
 ## 隐私
 
-零遥测、零运行时依赖、无安装脚本。媒体字节只会随白名单模型的对话请求发往上述两个 HTTPS 端点；日志不记录密钥、请求头、提示词或文件路径。详见仓库 `PRIVACY.md`。
+零遥测、无安装期脚本。媒体只发往 `targetHosts` 的 HTTPS `/chat/completions` 接口；把自定义域名加入 `targetHosts` 会授权向该域名发送本地媒体。完整说明见仓库 `PRIVACY.md`。

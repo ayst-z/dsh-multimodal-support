@@ -1,38 +1,42 @@
 # Privacy and security review
 
-Scope: `dsh-multimodal-support` version `1.0.0` (`index.js`, `media.js`, `session.js`, `client.js`, `cordis.patch.yml`, `locale/*`, `icon.svg`, `package.json`).
+Scope: `dsh-multimodal-support` version `1.0.0` — host entries (`multimodal.js`, `opencode-session-header.js`, `media.js`, `session.js`, `options.js`, `duration.js`), client (`client.js`), and manifest/patch.
 
 ## 1. Data that can leave the machine
 
 | Data | Destination | Trigger | Conditions enforced in code |
 | --- | --- | --- | --- |
-| Local audio/video bytes | `https://opencode.ai` or `https://api.kimi.com` at paths ending in `/chat/completions` | Outgoing `POST` request body rewrite by the fetch bridge | Model id is in the 15-model video allowlist (audio additionally requires `mimo-v2.6-flash` or `mimo-v2.6-pro`); HTTPS only; `purpose` is undefined (normal conversation call, not auxiliary purpose calls); file exists, is a regular file, and is within 20 MiB (audio) / 40 MiB (video) |
-| DSH attachment-store media bytes | Same two HTTPS chat endpoints | DSH `[File ... sha256:...]` handle in a user message | Real path is inside `<dshHome>/attachments/v1/files`, size matches, SHA-256 starts with the 8-hex handle prefix, media kind allowed for model |
-| Sanitized session identifier | OpenCode Go hosts (or configured `matchHost`) | `llm-pi-ai/request-headers` waterfall in `opencode-session-header` | Only when `request.sessionId` exists and route/host matches; value is `<prefix>` + session id with non-`[A-Za-z0-9_-]` characters replaced by `_`; contains no prompt text |
+| Local audio/video bytes | HTTPS hosts in `targetHosts` (default `opencode.ai` and `api.kimi.com`), path ending `/chat/completions` | Outgoing `POST` request body rewrite by the fetch bridge | `enableBridge` true; model in enabled video/audio allowlists and not in `disabledModels`; `purpose` undefined; per-file size within `maxVideoSizeMiB` / `maxAudioSizeMiB`; duration within `maxVideoDurationSeconds` / `maxAudioDurationSeconds` (or `allowUnknownDuration`); total raw media bytes within `maxTotalMediaSizeMiB` |
+| DSH attachment-store media bytes | Same HTTPS chat endpoints | DSH `[File ... sha256:...]` handle in a user message (when `attachUserAttachments` is on) | Real path inside `<dshHome>/attachments/v1/files`, byte count match, SHA-256 prefix match, same size/duration/budget checks |
+| Sanitized session identifier | OpenCode Go hosts (or `matchHost` matches) | `llm-pi-ai/request-headers` waterfall | Only when `request.sessionId` exists and route/host matches; value is `<prefix>` + session id with non-`[A-Za-z0-9_-]` characters replaced by `_` |
 
-Everything else is sent byte-for-byte unchanged to its original destination. The plugin never issues its own HTTP requests.
+- Everything else is forwarded unchanged to its original destination. The plugin itself issues **zero** HTTP requests.
+- HTTPS is required by the URL matcher: `targetHosts` entries only match hosts over `https://`.
 
-## 2. What is never accessed or collected
+## 2. Settings and user data exposure notes
 
-- The plugin does **not** read `.credentials.yaml`, environment variables containing API keys, browser cookies, SSH keys, or token stores. (Only `DSH_HOME` is read from environment to locate the public DSH attachment folder.)
-- The fetch bridge never constructs or modifies `Authorization` or `Cookie` headers. It copies the outgoing request headers unchanged, removes only the stale `content-length` after body conversion, and forwards the body.
-- No analytics, telemetry, crash reporting, remote configuration fetch, update check, or external CDN request exists in host or client code.
-- No files are written during normal operation. The optional `traceFile` setting defaults to `''` (off); if a user explicitly sets a path, it appends only `{ provider, baseURL, value }` for debugging and never logs raw prompts or API keys.
+- `targetHosts`, `extraVideoModels`, `extraAudioModels` intentionally expand where or with which model media may be sent. Only the user (or a deliberate config edit) can change them via the settings form or profile patch; changing them is an explicit authorization decision.
+- Duration limits and size limits are also enforced inside `view_video` and `listen_audio` before files are attached, not just in background scanning.
+- `traceFile` is `''` (off) by default. If enabled, it writes `{ provider, baseURL, value }` JSON lines to the chosen local path only — never prompt content or API keys.
 
-## 3. Local attack surface and mitigations
+## 3. What is never accessed or collected
 
-- **Global fetch wrapper scope:** installed as a Cordis effect and uninstalled on plugin dispose. Requests to non-OpenCode/non-Kimi hosts, non-HTTPS URLs, non-POST methods, non-Chat-Completions paths, non-allowlisted models, and auxiliary-purpose calls bypass parsing or conversion.
-- **Tool markers are bound to kind and model:** `view_video` markers are accepted only with video files on video-allowlisted models, and `listen_audio` markers only with audio files on audio-allowlisted models. A marker cannot smuggle an audio file into a video-only request.
-- **Tool path checks:** `view_video` and `listen_audio` accept local paths supplied by the model (the normal trust boundary of local file tools in DSH). They restrict extensions to known audio/video formats and enforce the 20/40 MiB read caps via `stat` + bounded read. They reject unsupported current models before reading the file.
-- **Path text in user messages:** only `role: 'user'` content arrays are scanned for paths; `system` and `assistant` messages are never scanned for local paths. URLs with schemes other than `file://` are rejected as path candidates.
-- **No build/install hooks:** `package.json` has no `preinstall`, `install`, `postinstall`, or `prepare` scripts and no runtime dependencies. All shipped JavaScript is plain, unminified source.
+- Does not read `.credentials.yaml`, API key environment variables, browser cookies, SSH keys, or token stores. (Only `DSH_HOME` is read from environment to find the local DSH attachment store.)
+- Never constructs or modifies `Authorization` or `Cookie` headers; only removes stale `content-length` when a request body is rewritten.
+- No analytics, telemetry, crash reporting, remote configuration fetch, update checks, or external CDN requests in host or client code.
+- Client settings forms only call DSH's built-in settings scope (`ctx.configForms` / official `SettingsFormModel`); persistence happens inside DSH's own settings service.
 
-## 4. Secret and personal-data audit results (pre-publication)
+## 4. Local safety boundaries
 
-- Scanned all tracked files for common token patterns (`sk-...`, GitHub tokens, AWS keys, PEM private keys, long Bearer tokens), hardcoded user directory paths (`C:\\Users\\...`), personal account numbers, static session tokens, and email addresses.
-- Test fixtures use OS temporary directories (`node:os` `tmpdir()`) with synthetic byte buffers; no real user files or recordings are included in the repository.
-- Git commits use GitHub's noreply email (`ayst-z@users.noreply.github.com`), not a personal email address.
+- Tool markers bind `kind` (`video` vs `audio`) and verify model capability; a marker cannot smuggle audio into a video-only request.
+- Only `role: 'user'` message content is scanned for local paths, and only when `autoScanUserPaths` is enabled. HTTP/HTTPS URLs (except `file://`) are rejected as path candidates.
+- No install-time scripts (`preinstall`, `install`, `postinstall`, `prepare` are absent; `scripts` only defines local `npm test`). Runtime dependency list is empty.
 
-## 5. Reporting a privacy issue
+## 5. Pre-publication secret and personal-data scan
 
-Open an issue at <https://github.com/ayst-z/dsh-multimodal-support/issues>. Do not paste real API keys or private media into issues.
+- Scanned all tracked files for API tokens, GitHub tokens, AWS keys, PEM keys, long Bearer strings, personal Windows usernames/paths, personal account numbers, and hardcoded session tokens.
+- Git commits use `ayst-z <ayst-z@users.noreply.github.com>`. Test media is synthesized in OS temporary directories; no user recordings or clips are committed.
+
+## Reporting
+
+Open an issue at <https://github.com/ayst-z/dsh-multimodal-support/issues>. Do not paste API keys or private media in issues.
