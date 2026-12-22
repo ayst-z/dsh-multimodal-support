@@ -1,0 +1,62 @@
+{
+  "name": "multimodal-support",
+  "version": "1.0.0",
+  "description": "Native video and audio input bridge for OpenCode Go and Kimi Code models in DeepSeek Harness, with view_video/listen_audio tools and per-session OpenCode headers.",
+  "license": "MIT",
+  "author": "ayst-z",
+  "type": "module",
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayst-z/multimodal-support.git"
+  },
+  "homepage": "https://github.com/ayst-z/multimodal-support#readme",
+  "bugs": {
+    "url": "https://github.com/ayst-z/multimodal-support/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "multimodal",
+    "video",
+    "audio",
+    "opencode",
+    "kimi"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./media": "./media.js",
+    "./session": "./session.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "media.js",
+    "session.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "PRIVACY.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}
