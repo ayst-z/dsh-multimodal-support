@@ -10,6 +10,7 @@ import {
 } from './media.js'
 import { normalizeBridgeOptions, maxBytesFor, durationVerdict, DEFAULT_VIDEO_PROVIDERS, DEFAULT_AUDIO_PROVIDERS } from './options.js'
 import { MultimodalConfig } from './config.js'
+import { NATIVE_INTAKE_PATH, createNativeIntakeHandler } from './intake.js'
 
 export const Config = MultimodalConfig
 export const inject = ['attachments', 'tools']
@@ -45,6 +46,14 @@ function mountFetchBridge(makeBridge) {
 
 function routeOf(exec) {
   try { return exec?.agent?.model?.current?.() } catch { return undefined }
+}
+
+function mediaPathArg(raw) {
+  let text = raw.trim()
+  if (text.startsWith('@"') && text.endsWith('"')) text = text.slice(2, -1)
+  else if (text.startsWith('"') && text.endsWith('"')) text = text.slice(1, -1)
+  else if (text.startsWith('@')) text = text.slice(1)
+  return text
 }
 
 function cwdFor(ctx, exec) {
@@ -102,7 +111,54 @@ export function apply(ctx, rawConfig = {}) {
     resolvePurpose: directories.currentPurpose,
   })), 'dsh-multimodal-support: media request bridge')
 
+  const webServer = typeof ctx.get === 'function' ? ctx.get('webServer') : undefined
+  if (webServer && typeof webServer.register === 'function') {
+    ctx.effect(() => webServer.register({
+      kind: 'exact',
+      path: NATIVE_INTAKE_PATH,
+      auth: 'required',
+      handler: createNativeIntakeHandler({
+        settingsNow,
+        uploadRoot: join(dshHome, 'dsh-multimodal-uploads'),
+        resolveSession: (sessionId) => {
+          try { return ctx.get('agents')?.get(sessionId)?.model?.current() } catch { return undefined }
+        },
+        logger: ctx.logger,
+      }),
+    }), 'dsh-multimodal-support: native media intake route')
+  }
+
   if (!ctx.tools || typeof ctx.tools.register !== 'function') return
+
+  async function runMediaTool(kind, args, exec) {
+    const settings = settingsNow()
+    if (!settings.enableBridge) throw new Error('Media bridging is disabled in the plugin settings.')
+    const raw = typeof args?.path === 'string' ? args.path.trim() : ''
+    if (!raw) throw new Error('path is required')
+    const current = routeOf(exec)
+    const allowedProviders = kind === 'video' ? DEFAULT_VIDEO_PROVIDERS : DEFAULT_AUDIO_PROVIDERS
+    const allowedSet = kind === 'video' ? settings._videoSet : settings._audioSet
+    if (current) {
+      const ok = allowedProviders.includes(current.provider) && allowedSet.has(String(current.model).toLowerCase())
+      if (!ok) throw new Error('Model ' + current.provider + '/' + current.model + ' is not an enabled ' + kind + ' model on a bridged route.')
+    }
+    const cwd = cwdFor(ctx, exec)
+    const full = resolve(cwd, mediaPathArg(raw))
+    const info = mediaKindForPath(full)
+    if (!info || info.kind !== kind) throw new Error('Unsupported ' + kind + ' file type. Expected ' + (kind === 'video' ? '.mp4, .mov, or .avi' : '.mp3, .wav, .m4a, or .aac') + '.')
+    let loaded
+    try { loaded = await readLocalMedia(full, cwd, { maxBytes: maxBytesFor(kind, settings) }) } catch (error) { throw new Error('Unable to read ' + kind + ': ' + (error?.message || String(error))) }
+    const verdict = durationVerdict(loaded.data, loaded.media, settings)
+    if (!verdict.allowed) throw new Error(verdict.reason || (kind === 'video' ? 'Video' : 'Audio') + ' exceeds the configured duration limit.')
+    const note = kind === 'video'
+      ? 'This video is attached natively below this tool result. Answer from direct perception of the video; do not claim you cannot see it or use frame extraction or transcription just to view it.'
+      : 'This audio is attached natively below this tool result. Answer from direct hearing of the audio; do not claim you cannot hear it or transcribe it just to hear it.'
+    return [
+      MEDIA_TOOL_TAG + ' ' + JSON.stringify({ kind, path: loaded.path, name: basename(loaded.path), bytes: loaded.data.length }),
+      note,
+    ].join('\n')
+  }
+
   ctx.effect(() => ctx.tools.register({
     name: 'view_video',
     description: 'Load a local MP4, MOV, or AVI video as native video input so you can directly watch and understand its content. Use when you need to inspect a video file yourself. Works on every bridged route and model enabled for native video input.',
@@ -113,29 +169,7 @@ export function apply(ctx, rawConfig = {}) {
     },
     output: TEXT_RESULT,
     timeoutMs: 30000,
-    async execute(args, exec) {
-      const settings = settingsNow()
-      if (!settings.enableBridge) throw new Error('Media bridging is disabled in the plugin settings.')
-      const raw = typeof args?.path === 'string' ? args.path.trim() : ''
-      if (!raw) throw new Error('path is required')
-      const current = routeOf(exec)
-      if (current) {
-        const ok = DEFAULT_VIDEO_PROVIDERS.includes(current.provider) && settings._videoSet.has(String(current.model).toLowerCase())
-        if (!ok) throw new Error('Model ' + current.provider + '/' + current.model + ' is not an enabled video model on a bridged route.')
-      }
-      const cwd = cwdFor(ctx, exec)
-      const full = resolve(cwd, raw.replace(/^@/, ''))
-      const kind = mediaKindForPath(full)
-      if (!kind || kind.kind !== 'video') throw new Error('view_video supports only local .mp4, .mov, or .avi files.')
-      let loaded
-      try { loaded = await readLocalMedia(full, cwd, { maxBytes: maxBytesFor('video', settings) }) } catch (error) { throw new Error('Unable to read video: ' + (error?.message || String(error))) }
-      const verdict = durationVerdict(loaded.data, loaded.media, settings)
-      if (!verdict.allowed) throw new Error(verdict.reason || 'Video exceeds the configured duration limit.')
-      return [
-        MEDIA_TOOL_TAG + ' ' + JSON.stringify({ kind: 'video', path: loaded.path, name: basename(loaded.path), bytes: loaded.data.length }),
-        'This video is attached natively below this tool result. Answer from direct perception of the video; do not claim you cannot see it or use frame extraction or transcription just to view it.',
-      ].join('\n')
-    },
+    async execute(args, exec) { return runMediaTool('video', args, exec) },
   }), 'dsh-multimodal-support: view_video')
 
   ctx.effect(() => ctx.tools.register({
@@ -148,28 +182,27 @@ export function apply(ctx, rawConfig = {}) {
     },
     output: TEXT_RESULT,
     timeoutMs: 30000,
+    async execute(args, exec) { return runMediaTool('audio', args, exec) },
+  }), 'dsh-multimodal-support: listen_audio')
+
+  ctx.effect(() => ctx.tools.register({
+    name: 'load_media',
+    description: 'Load a supported local audio or video file as native model input, picking the media kind from the file extension. Use when you need to watch or hear a file natively; the current route and model must bridge that kind. Accepts MP4, MOV, AVI video or MP3, WAV, M4A, AAC audio paths, including files staged by the composer.',
+    parameters: {
+      type: 'object', additionalProperties: false,
+      properties: { path: { type: 'string', description: 'Local audio or video path, absolute or relative to the session working directory.' } },
+      required: ['path'],
+    },
+    output: TEXT_RESULT,
+    timeoutMs: 30000,
     async execute(args, exec) {
-      const settings = settingsNow()
-      if (!settings.enableBridge) throw new Error('Media bridging is disabled in the plugin settings.')
       const raw = typeof args?.path === 'string' ? args.path.trim() : ''
       if (!raw) throw new Error('path is required')
-      const current = routeOf(exec)
-      if (current) {
-        const ok = DEFAULT_AUDIO_PROVIDERS.includes(current.provider) && settings._audioSet.has(String(current.model).toLowerCase())
-        if (!ok) throw new Error('Model ' + current.provider + '/' + current.model + ' is not an enabled audio model on a bridged route.')
-      }
       const cwd = cwdFor(ctx, exec)
-      const full = resolve(cwd, raw.replace(/^@/, ''))
-      const kind = mediaKindForPath(full)
-      if (!kind || kind.kind !== 'audio') throw new Error('listen_audio supports only local .mp3, .wav, .m4a, or .aac files.')
-      let loaded
-      try { loaded = await readLocalMedia(full, cwd, { maxBytes: maxBytesFor('audio', settings) }) } catch (error) { throw new Error('Unable to read audio: ' + (error?.message || String(error))) }
-      const verdict = durationVerdict(loaded.data, loaded.media, settings)
-      if (!verdict.allowed) throw new Error(verdict.reason || 'Audio exceeds the configured duration limit.')
-      return [
-        MEDIA_TOOL_TAG + ' ' + JSON.stringify({ kind: 'audio', path: loaded.path, name: basename(loaded.path), bytes: loaded.data.length }),
-        'This audio is attached natively below this tool result. Answer from direct hearing of the audio; do not claim you cannot hear it or transcribe it just to hear it.',
-      ].join('\n')
+      const full = resolve(cwd, mediaPathArg(raw))
+      const info = mediaKindForPath(full)
+      if (!info) throw new Error('Unsupported media file type. Expected .mp4, .mov, .avi, .mp3, .wav, .m4a, or .aac.')
+      return runMediaTool(info.kind, args, exec)
     },
-  }), 'dsh-multimodal-support: listen_audio')
+  }), 'dsh-multimodal-support: load_media')
 }

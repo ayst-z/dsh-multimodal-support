@@ -11,6 +11,7 @@ window.__ModuleLoader__.load({
     const MM_NS = 'settings.dshMultimodalUi'
     const SES_NS = 'settings.dshOpencodeSessionHeaderUi'
     const EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'aac', 'mp4', 'mov', 'avi'])
+    const NATIVE_MEDIA_ENDPOINT = '/api/dsh-multimodal/media'
     const ACCEPT = '.mp3,.wav,.m4a,.aac,.mp4,.mov,.avi,audio/mpeg,audio/wav,audio/mp4,audio/aac,video/mp4,video/quicktime,video/x-msvideo'
 
     const COMMON_EN = {
@@ -33,16 +34,24 @@ window.__ModuleLoader__.load({
     }
 
     const PICKER_EN = {
-      attach: 'Add audio or video for native model input',
+      attach: 'Add audio or video (native input when the current model supports it)',
       invalid: 'Select MP3, WAV, M4A, AAC, MP4, MOV, or AVI files.',
       unsupported: 'Uploads are unavailable in this conversation.',
       ready: 'Media attached. Wait for upload, then send with your question.',
+      nativeReady: 'Added as native media input. Send with your question; the request bridge delivers it natively.',
+      tooLarge: 'This media exceeds the configured native size limit.',
+      duration: 'This media exceeds the configured native duration limit.',
+      badType: 'Only MP3, WAV, M4A, AAC, MP4, MOV, or AVI files can be staged as native media.',
     }
     const PICKER_ZH = {
-      attach: '添加音视频，交给模型原生理解',
+      attach: '添加音视频（当前模型支持的类型按原生输入处理）',
       invalid: '请选择 MP3、WAV、M4A、AAC、MP4、MOV 或 AVI 文件。',
       unsupported: '当前会话不支持文件上传。',
       ready: '已添加媒体。等待上传完成后，连同问题一起发送。',
+      nativeReady: '已作为原生媒体加入输入框，发送时由请求桥接直接交给模型。',
+      tooLarge: '媒体超过了配置的原生体积上限。',
+      duration: '媒体超过了配置的原生时长上限。',
+      badType: '只有 MP3、WAV、M4A、AAC、MP4、MOV 或 AVI 可以作为原生媒体加入。',
     }
 
     const MM_EN = { ...COMMON_EN,
@@ -139,6 +148,32 @@ window.__ModuleLoader__.load({
     const validHost = raw => /^[a-z0-9.-]+(?::\d+)?$/.test(raw.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0])
     const validModel = raw => /^[A-Za-z0-9._:/-]+$/.test(raw)
 
+    async function uploadNativeMedia(sessionId, file) {
+      let response
+      try {
+        response = await fetch(NATIVE_MEDIA_ENDPOINT, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'content-type': 'application/octet-stream',
+            'x-dsh-session-id': String(sessionId),
+            'x-dsh-media-name': encodeURIComponent(file.name || 'upload'),
+          },
+          body: file,
+        })
+      } catch (error) {
+        return { ok: false, network: true, error: error instanceof Error ? error.message : String(error) }
+      }
+      let data = null
+      try { data = await response.json() } catch {}
+      if (response.ok && data && data.ok && typeof data.path === 'string') return { ok: true, path: data.path }
+      return { ok: false, status: response.status, code: data && data.code, error: (data && data.error) || ('HTTP ' + response.status) }
+    }
+
+    function pathMention(path) {
+      return '@"' + String(path).split('"').join('') + '"'
+    }
+
     function MediaPicker(props) {
       const { sessionId, inputActions, useInput, useSession, useAccess } = props
       const input = useInput(s => s)
@@ -147,28 +182,96 @@ window.__ModuleLoader__.load({
       const canUpload = useAccess('fileUploads/upload') !== false
       const canPrompt = useAccess('session/prompt') !== false
       const pickerRef = React.useRef(null)
+      const rootRef = React.useRef(null)
+      const handlePickRef = React.useRef(null)
       const [status, setStatus] = React.useState(null)
       const t = props.translate
-      if (!sessionId || subagent !== null || removed || !canUpload || !canPrompt) return null
-      const busy = ['adjudicating', 'submitting', 'sending'].includes(input?.phase ?? 'plain')
-      const disabled = busy || inputActions === undefined
-      const handlePick = files => {
-        if (files.length === 0) return
+      const visible = !!(sessionId && subagent === null && !removed && canUpload && canPrompt)
+
+      const handlePick = async files => {
+        if (!files || files.length === 0) return
         if (files.some(f => !EXTENSIONS.has((f.name.split('.').pop() || '').toLowerCase()))) { setStatus(t('invalid')); return }
         const conversation = props.conversation
-        if (typeof conversation?.createDrafts !== 'function') { setStatus(t('unsupported')); return }
-        try {
-          const drafts = conversation.createDrafts(sessionId, files, true)
-          if (!inputActions.addAttachments(drafts.map(d => d.id))) {
-            conversation.releaseDraftAttachments?.(drafts)
-            setStatus(t('unsupported')); return
+        const canDrafts = typeof conversation?.createDrafts === 'function' && typeof inputActions?.addAttachments === 'function'
+        const nativePaths = []
+        const nativeFiles = []
+        const fallbackFiles = []
+        for (const file of files) {
+          const result = await uploadNativeMedia(sessionId, file)
+          if (result.ok) { nativePaths.push(result.path); nativeFiles.push(file); continue }
+          if (result.code === 'too-large') { setStatus(t('tooLarge')); return }
+          if (result.code === 'duration') { setStatus(t('duration')); return }
+          if (result.code === 'bad-type') { setStatus(t('badType')); return }
+          fallbackFiles.push(file)
+        }
+        if (nativePaths.length > 0) {
+          const mention = nativePaths.map(pathMention).join(' ') + ' '
+          let inserted = false
+          for (let attempt = 0; attempt < 3 && !inserted; attempt++) {
+            try {
+              const span = typeof inputActions?.captureInsertion === 'function' ? inputActions.captureInsertion() : undefined
+              if (span && typeof inputActions?.insertText === 'function') inserted = inputActions.insertText(mention, span) === true
+            } catch { inserted = false }
           }
-          setStatus(t('ready'))
-        } catch (err) { setStatus(err instanceof Error ? err.message : t('unsupported')) }
+          if (!inserted) { fallbackFiles.push(...nativeFiles); nativePaths.length = 0 }
+        }
+        if (fallbackFiles.length > 0) {
+          if (!canDrafts) { setStatus(t('unsupported')); return }
+          try {
+            const drafts = conversation.createDrafts(sessionId, fallbackFiles, true)
+            if (!inputActions.addAttachments(drafts.map(d => d.id))) {
+              conversation.releaseDraftAttachments?.(drafts)
+              setStatus(t('unsupported')); return
+            }
+          } catch (err) { setStatus(err instanceof Error ? err.message : t('unsupported')); return }
+        }
+        if (nativePaths.length > 0) setStatus(t('nativeReady'))
+        else setStatus(t('ready'))
       }
-      return h('span', { className: 'mm-support-picker' },
+      handlePickRef.current = handlePick
+
+      React.useEffect(() => {
+        if (!visible) return
+        const root = rootRef.current
+        if (!root) return
+        let host = root.parentElement
+        let fileInput = null
+        for (let depth = 0; depth < 8 && host; depth++) {
+          const candidates = host.querySelectorAll('input[type="file"]:not([data-mm-native-picker])')
+          if (candidates.length > 0) { fileInput = candidates[0]; break }
+          host = host.parentElement
+        }
+        if (!fileInput) return
+        const previousAccept = fileInput.getAttribute('accept')
+        if (previousAccept) {
+          const parts = previousAccept.split(',').map(part => part.trim()).filter(Boolean)
+          for (const extra of ACCEPT.split(',')) if (!parts.includes(extra)) parts.push(extra)
+          fileInput.setAttribute('accept', parts.join(','))
+        }
+        const onChange = event => {
+          if (event.target !== fileInput) return
+          const files = Array.from(fileInput.files || [])
+          if (files.length === 0) return
+          if (!files.every(f => EXTENSIONS.has((f.name.split('.').pop() || '').toLowerCase()))) return
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          fileInput.value = ''
+          if (handlePickRef.current) handlePickRef.current(files)
+        }
+        document.addEventListener('change', onChange, true)
+        return () => {
+          document.removeEventListener('change', onChange, true)
+          if (previousAccept === null) fileInput.removeAttribute('accept')
+          else fileInput.setAttribute('accept', previousAccept)
+        }
+      }, [visible, sessionId])
+
+      if (!visible) return null
+      const busy = ['adjudicating', 'submitting', 'sending'].includes(input?.phase ?? 'plain')
+      const disabled = busy || inputActions === undefined
+      return h('span', { ref: rootRef, className: 'mm-support-picker' },
         h('style', null, '.mm-support-picker{display:inline-flex;align-items:center;margin-right:4px}.mm-support-btn{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:7px;padding:0;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}.mm-support-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}.mm-support-btn:disabled{opacity:.45;cursor:default}.mm-support-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'),
-        h('input', { ref: pickerRef, type: 'file', accept: ACCEPT, multiple: true, hidden: true, disabled, onChange: e => { const files = [...(e.target.files || [])]; e.target.value = ''; handlePick(files) } }),
+        h('input', { ref: pickerRef, type: 'file', accept: ACCEPT, multiple: true, hidden: true, disabled, 'data-mm-native-picker': '1', onChange: e => { const files = [...(e.target.files || [])]; e.target.value = ''; handlePick(files) } }),
         h('button', { type: 'button', className: 'mm-support-btn', title: t('attach'), 'aria-label': t('attach'), disabled, onMouseDown: e => e.preventDefault(), onClick: () => pickerRef.current?.click() },
           h('svg', { width: 17, height: 17, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': true },
             h('rect', { x: 2, y: 3.5, width: 10, height: 11, rx: 2, stroke: 'currentColor', strokeWidth: 1.4 }),

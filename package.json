@@ -1,7 +1,7 @@
 {
   "name": "dsh-multimodal-support",
-  "version": "1.1.0",
-  "description": "Native video and audio input bridge for DeepSeek Harness across OpenAI Chat Completions, OpenAI Responses, Anthropic Messages and Google generateContent routes, with live bridge/size/duration settings and per-session OpenCode headers.",
+  "version": "1.2.0",
+  "description": "Native video and audio input bridge for DeepSeek Harness across OpenAI Chat Completions, OpenAI Responses, Anthropic Messages and Google generateContent routes, with live bridge/size/duration settings, native-first composer intake, a unified load_media tool, and per-session OpenCode headers.",
   "license": "MIT",
   "author": "ayst-z",
   "type": "module",
@@ -50,6 +50,7 @@
     "options.js",
     "duration.js",
     "config.js",
+    "intake.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
