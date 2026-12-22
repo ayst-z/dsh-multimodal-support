@@ -7,9 +7,9 @@ window.__ModuleLoader__.load({
       SettingsForm, SettingsFormModel, SettingsValueField, settingsTextField,
     } = require('@deepseek-ai/dsh-client-ui-primitives/client')
 
-    const PICKER_NS = 'dsh-multimodal-support'
-    const MM_NS = 'settings.dshMultimodal'
-    const SES_NS = 'settings.dshOpencodeSessionHeader'
+    const PICKER_NS = 'dsh-multimodal-support-ui'
+    const MM_NS = 'settings.dshMultimodalUi'
+    const SES_NS = 'settings.dshOpencodeSessionHeaderUi'
     const EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'aac', 'mp4', 'mov', 'avi'])
     const ACCEPT = '.mp3,.wav,.m4a,.aac,.mp4,.mov,.avi,audio/mpeg,audio/wav,audio/mp4,audio/aac,video/mp4,video/quicktime,video/x-msvideo'
 
@@ -46,7 +46,7 @@ window.__ModuleLoader__.load({
     }
 
     const MM_EN = { ...COMMON_EN,
-      title: 'dsh-multimodal (bridge settings)',
+      title: 'dsh-multimodal (bridge settings)', nav: 'Multimodal Support', tabBridge: 'Bridge settings (dsh-multimodal)', tabSession: 'OpenCode session header settings',
       description: 'Configure native video/audio bridging, size caps, duration limits, and model allowlists.',
       enableBridge: 'Enable media bridge', enableBridgeHint: 'When off, no request bodies are rewritten and media tools refuse calls.',
       autoScanUserPaths: 'Auto-detect local media paths', autoScanUserPathsHint: 'Attach local audio/video paths written in user messages.',
@@ -66,7 +66,7 @@ window.__ModuleLoader__.load({
       disabledModels: 'Excluded models', disabledModelsHint: 'Model IDs that must never receive bridged media (comma-separated).',
     }
     const MM_ZH = { ...COMMON_ZH,
-      title: '多模态桥接设置 (dsh-multimodal)',
+      title: '多模态桥接设置 (dsh-multimodal)', nav: '多模态支持', tabBridge: '桥接设置 (dsh-multimodal)', tabSession: 'OpenCode 会话头设置',
       description: '设置音视频桥接开关、单文件大小上限、最大时长、请求总体积预算与模型名单。',
       enableBridge: '启用媒体桥接', enableBridgeHint: '关闭后不拦截改写请求体，媒体工具也会拒绝调用。',
       autoScanUserPaths: '自动识别消息中的本地路径', autoScanUserPathsHint: '把用户消息里提到的本地音视频路径附加为原生媒体。',
@@ -139,89 +139,6 @@ window.__ModuleLoader__.load({
     const validHost = raw => /^[a-z0-9.-]+(?::\d+)?$/.test(raw.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0])
     const validModel = raw => /^[A-Za-z0-9._:/-]+$/.test(raw)
 
-    function createCardModel(scope, specs) {
-      const form = new SettingsFormModel(scope, specs)
-      const store = form.bind(() => ({ ...form.shell(), fields: Object.fromEntries(specs.map(s => [s.field, form.field(s.field)])) }))
-      return {
-        store,
-        inject() { return { hooks: { formStore: store }, ...form.actions() } },
-        dispose() { form.dispose() },
-      }
-    }
-
-    const FORM_CSS = '.dmm-field{margin-bottom:12px}.dmm-label{font-weight:500;display:inline-block;margin-bottom:6px}.dmm-hint{font-size:12px;opacity:.72;margin:4px 0 0}.dmm-check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}.dmm-reset{background:none;border:1px solid var(--dsw-alias-border-default,rgba(128,128,128,.35));border-radius:5px;margin-left:8px;padding:1px 8px;font-size:11px;cursor:pointer}.dmm-section-title{font-weight:600;font-size:13px;margin:14px 0 8px}'
-
-    function valueField(field, fieldName, t, disabled, onEdit, onReset, invalidKey) {
-      return h(SettingsValueField, {
-        key: fieldName, numeric: invalidKey !== 'invalidList',
-        id: 'dmm-' + fieldName, label: t(fieldName), hint: t(fieldName + 'Hint'),
-        text: field.text, overridden: field.overridden, invalid: field.invalid,
-        overriddenLabel: t('overridden'), resetLabel: t('reset'), invalidLabel: t(invalidKey || 'invalidNumber'),
-        disabled, onEdit, onReset,
-      })
-    }
-    function boolField(field, fieldName, t, disabled, onEdit, onReset) {
-      return h('div', { key: fieldName, className: 'dmm-field' },
-        h('div', null,
-          h('label', { className: 'dmm-label', htmlFor: 'dmm-' + fieldName }, t(fieldName)),
-          field.overridden ? h('button', { type: 'button', className: 'dmm-reset', disabled, onClick: onReset }, t('reset')) : null),
-        h('label', { className: 'dmm-check', htmlFor: 'dmm-' + fieldName },
-          h('input', { id: 'dmm-' + fieldName, type: 'checkbox', checked: field.text === 'true', disabled, onChange: e => onEdit(e.target.checked ? 'true' : 'false') }),
-          h('span', null, t('enabled'))),
-        h('p', { className: 'dmm-hint' }, t(fieldName + 'Hint')))
-    }
-    function formLabels(t) {
-      return { unavailable: t('unavailable'), readOnly: t('readOnly'), saveFailed: t('saveFailed'), save: t('save'), saving: t('saving') }
-    }
-
-    function BridgeSettingsCard(props) {
-      const state = props.useFormStore(s => s)
-      const t = props.t
-      if (props.view === 'summary') return t('description')
-      const edit = (f, v) => props.edit(f, v)
-      const reset = f => props.resetField(f)
-      const dis = !state.writable
-      return h(SettingsForm, { labels: formLabels(t), state, onSave: props.save, onDiscard: props.discard },
-        h('style', null, FORM_CSS),
-        h('div', { className: 'dmm-section-title' }, t('bridgeGroup')),
-        boolField(state.fields, 'enableBridge', t, dis, edit, reset),
-        boolField(state.fields, 'autoScanUserPaths', t, dis, edit, reset),
-        boolField(state.fields, 'attachUserAttachments', t, dis, edit, reset),
-        boolField(state.fields, 'attachToolResults', t, dis, edit, reset),
-        boolField(state.fields, 'includeHistory', t, dis, edit, reset),
-        boolField(state.fields, 'injectGuidance', t, dis, edit, reset),
-        h('div', { className: 'dmm-section-title' }, t('limitGroup')),
-        valueField(state.fields.maxVideoSizeMiB, 'maxVideoSizeMiB', t, dis, v => edit('maxVideoSizeMiB', v), () => reset('maxVideoSizeMiB')),
-        valueField(state.fields.maxAudioSizeMiB, 'maxAudioSizeMiB', t, dis, v => edit('maxAudioSizeMiB', v), () => reset('maxAudioSizeMiB')),
-        valueField(state.fields.maxVideoDurationSeconds, 'maxVideoDurationSeconds', t, dis, v => edit('maxVideoDurationSeconds', v), () => reset('maxVideoDurationSeconds')),
-        valueField(state.fields.maxAudioDurationSeconds, 'maxAudioDurationSeconds', t, dis, v => edit('maxAudioDurationSeconds', v), () => reset('maxAudioDurationSeconds')),
-        boolField(state.fields, 'allowUnknownDuration', t, dis, edit, reset),
-        valueField(state.fields.maxTotalMediaSizeMiB, 'maxTotalMediaSizeMiB', t, dis, v => edit('maxTotalMediaSizeMiB', v), () => reset('maxTotalMediaSizeMiB')),
-        h('div', { className: 'dmm-section-title' }, t('scopeGroup')),
-        valueField(state.fields.targetHosts, 'targetHosts', t, dis, v => edit('targetHosts', v), () => reset('targetHosts'), 'invalidList'),
-        valueField(state.fields.extraVideoModels, 'extraVideoModels', t, dis, v => edit('extraVideoModels', v), () => reset('extraVideoModels'), 'invalidList'),
-        valueField(state.fields.extraAudioModels, 'extraAudioModels', t, dis, v => edit('extraAudioModels', v), () => reset('extraAudioModels'), 'invalidList'),
-        valueField(state.fields.disabledModels, 'disabledModels', t, dis, v => edit('disabledModels', v), () => reset('disabledModels'), 'invalidList'),
-      )
-    }
-
-    function SessionSettingsCard(props) {
-      const state = props.useFormStore(s => s)
-      const t = props.t
-      if (props.view === 'summary') return t('description')
-      const dis = !state.writable
-      const edit = (f, v) => props.edit(f, v)
-      const reset = f => props.resetField(f)
-      return h(SettingsForm, { labels: formLabels(t), state, onSave: props.save, onDiscard: props.discard },
-        h('style', null, FORM_CSS),
-        valueField(state.fields.providers, 'providers', t, dis, v => edit('providers', v), () => reset('providers'), 'invalidList'),
-        valueField(state.fields.matchHost, 'matchHost', t, dis, v => edit('matchHost', v), () => reset('matchHost')),
-        valueField(state.fields.header, 'header', t, dis, v => edit('header', v), () => reset('header')),
-        valueField(state.fields.prefix, 'prefix', t, dis, v => edit('prefix', v), () => reset('prefix')),
-        valueField(state.fields.traceFile, 'traceFile', t, dis, v => edit('traceFile', v), () => reset('traceFile')),
-      )
-    }
-
     function MediaPicker(props) {
       const { sessionId, inputActions, useInput, useSession, useAccess } = props
       const input = useInput(s => s)
@@ -273,20 +190,106 @@ window.__ModuleLoader__.load({
       settingsTextField('matchHost'), settingsTextField('header'), settingsTextField('prefix'), settingsTextField('traceFile'),
     ]
 
+    function createCardModel(scope, specs) {
+      const form = new SettingsFormModel(scope, specs)
+      const store = form.bind(() => ({ ...form.shell(), fields: Object.fromEntries(specs.map(s => [s.field, form.field(s.field)])) }))
+      return {
+        store,
+        actions: form.actions(),
+        rowFace() { return { hooks: { formStore: store }, ...form.actions() } },
+        dispose() { form.dispose() },
+      }
+    }
+
+    const FORM_CSS = '.dmm-field{margin-bottom:12px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary,inherit)}.dmm-label{font-size:13px;font-weight:500;display:inline-block;margin-bottom:4px}.dmm-check input{accent-color:#4f46e5;width:15px;height:15px}.dmm-hint{font-size:12px;opacity:.72;margin:4px 0 0}.dmm-check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}.dmm-reset{background:none;border:1px solid var(--dsw-alias-border-default,rgba(128,128,128,.35));border-radius:5px;margin-left:8px;padding:1px 8px;font-size:11px;cursor:pointer}.dmm-section-title{font-weight:600;font-size:13px;margin:14px 0 8px}.dmm-tabs{display:flex;gap:8px;margin-bottom:14px}.dmm-tab{padding:6px 12px;border-radius:7px;font-size:12px;cursor:pointer;border:1px solid var(--dsw-alias-border-default,rgba(128,128,128,.3));background:transparent}.dmm-tab-active{font-weight:600;background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.14))}'
+
+    function valueField(state, fieldName, t, disabled, onEdit, onReset, invalidKey) {
+      const field = state.fields[fieldName]
+      return h(SettingsValueField, {
+        key: fieldName, numeric: invalidKey !== 'invalidList',
+        id: 'dmm-' + fieldName, label: t(fieldName), hint: t(fieldName + 'Hint'),
+        text: field.text, overridden: field.overridden, invalid: field.invalid,
+        overriddenLabel: t('overridden'), resetLabel: t('reset'), invalidLabel: t(invalidKey || 'invalidNumber'),
+        disabled, onEdit, onReset,
+      })
+    }
+    function boolField(state, fieldName, t, disabled, onEdit, onReset) {
+      const field = state.fields[fieldName]
+      return h('div', { key: fieldName, className: 'dmm-field' },
+        h('div', null,
+          h('label', { className: 'dmm-label', htmlFor: 'dmm-' + fieldName }, t(fieldName)),
+          field.overridden ? h('button', { type: 'button', className: 'dmm-reset', disabled, onClick: onReset }, t('reset')) : null),
+        h('label', { className: 'dmm-check', htmlFor: 'dmm-' + fieldName },
+          h('input', { id: 'dmm-' + fieldName, type: 'checkbox', checked: field.text === 'true', disabled, onChange: e => onEdit(e.target.checked ? 'true' : 'false') }),
+          h('span', null, t('enabled'))),
+        h('p', { className: 'dmm-hint' }, t(fieldName + 'Hint')))
+    }
+    function formLabels(t) {
+      return { unavailable: t('unavailable'), readOnly: t('readOnly'), saveFailed: t('saveFailed'), save: t('save'), saving: t('saving') }
+    }
+
+    function renderBridge(view, state, actions, t) {
+      if (view === 'summary') return t('description')
+      const edit = (f, v) => actions.edit(f, v)
+      const reset = f => actions.resetField(f)
+      const dis = !state.writable
+      return h(SettingsForm, { labels: formLabels(t), state, onSave: actions.save, onDiscard: actions.discard },
+        h('style', null, FORM_CSS),
+        h('div', { className: 'dmm-section-title' }, t('bridgeGroup')),
+        boolField(state, 'enableBridge', t, dis, edit, reset),
+        boolField(state, 'autoScanUserPaths', t, dis, edit, reset),
+        boolField(state, 'attachUserAttachments', t, dis, edit, reset),
+        boolField(state, 'attachToolResults', t, dis, edit, reset),
+        boolField(state, 'includeHistory', t, dis, edit, reset),
+        boolField(state, 'injectGuidance', t, dis, edit, reset),
+        h('div', { className: 'dmm-section-title' }, t('limitGroup')),
+        valueField(state, 'maxVideoSizeMiB', t, dis, v => edit('maxVideoSizeMiB', v), () => reset('maxVideoSizeMiB')),
+        valueField(state, 'maxAudioSizeMiB', t, dis, v => edit('maxAudioSizeMiB', v), () => reset('maxAudioSizeMiB')),
+        valueField(state, 'maxVideoDurationSeconds', t, dis, v => edit('maxVideoDurationSeconds', v), () => reset('maxVideoDurationSeconds')),
+        valueField(state, 'maxAudioDurationSeconds', t, dis, v => edit('maxAudioDurationSeconds', v), () => reset('maxAudioDurationSeconds')),
+        boolField(state, 'allowUnknownDuration', t, dis, edit, reset),
+        valueField(state, 'maxTotalMediaSizeMiB', t, dis, v => edit('maxTotalMediaSizeMiB', v), () => reset('maxTotalMediaSizeMiB')),
+        h('div', { className: 'dmm-section-title' }, t('scopeGroup')),
+        valueField(state, 'targetHosts', t, dis, v => edit('targetHosts', v), () => reset('targetHosts'), 'invalidList'),
+        valueField(state, 'extraVideoModels', t, dis, v => edit('extraVideoModels', v), () => reset('extraVideoModels'), 'invalidList'),
+        valueField(state, 'extraAudioModels', t, dis, v => edit('extraAudioModels', v), () => reset('extraAudioModels'), 'invalidList'),
+        valueField(state, 'disabledModels', t, dis, v => edit('disabledModels', v), () => reset('disabledModels'), 'invalidList'),
+      )
+    }
+
+    function renderSession(view, state, actions, t) {
+      if (view === 'summary') return t('description')
+      const dis = !state.writable
+      const edit = (f, v) => actions.edit(f, v)
+      const reset = f => actions.resetField(f)
+      return h(SettingsForm, { labels: formLabels(t), state, onSave: actions.save, onDiscard: actions.discard },
+        h('style', null, FORM_CSS),
+        valueField(state, 'providers', t, dis, v => edit('providers', v), () => reset('providers'), 'invalidList'),
+        valueField(state, 'matchHost', t, dis, v => edit('matchHost', v), () => reset('matchHost')),
+        valueField(state, 'header', t, dis, v => edit('header', v), () => reset('header')),
+        valueField(state, 'prefix', t, dis, v => edit('prefix', v), () => reset('prefix')),
+        valueField(state, 'traceFile', t, dis, v => edit('traceFile', v), () => reset('traceFile')),
+      )
+    }
+
+    function NavIcon({ size = 16, active = false }) {
+      const n = Number.isFinite(size) ? size : 16
+      return h('svg', { width: n, height: n, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block', opacity: active ? 1 : 0.78 } },
+        h('rect', { x: 3, y: 5, width: 11, height: 12, rx: 2.5, stroke: 'currentColor', strokeWidth: 1.7 }),
+        h('path', { d: 'M6.8 9.6L10.6 11L6.8 12.4V9.6Z', fill: 'currentColor' }),
+        h('path', { d: 'M17 7.5C18 9 18.6 10.4 18.6 12C18.6 13.6 18 15 17 16.5M20 5.5C21.5 7.6 22.2 9.8 22.2 12', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }))
+    }
     return {
       inject: ['slots', 'locale', 'configForms'],
       apply(ctx) {
-        const localeCleanups = [
-          ctx.locale.register(PICKER_NS, 'en', PICKER_EN), ctx.locale.register(PICKER_NS, 'zh', PICKER_ZH),
-          ctx.locale.register(MM_NS, 'en', MM_EN), ctx.locale.register(MM_NS, 'zh', MM_ZH),
-          ctx.locale.register(SES_NS, 'en', SES_EN), ctx.locale.register(SES_NS, 'zh', SES_ZH),
-        ]
-        ctx.effect(() => () => { for (const fn of localeCleanups.reverse()) if (typeof fn === 'function') fn() }, 'dsh-multimodal-support: locale dictionaries')
+        ctx.effect(() => ctx.locale.register(PICKER_NS, { en: PICKER_EN, zh: PICKER_ZH }), 'dsh-multimodal-support: picker locales')
+        ctx.effect(() => ctx.locale.register(MM_NS, { en: MM_EN, zh: MM_ZH }), 'dsh-multimodal-support: bridge locales')
+        ctx.effect(() => ctx.locale.register(SES_NS, { en: SES_EN, zh: SES_ZH }), 'dsh-multimodal-support: header locales')
 
-        ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+        ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
           name: 'conversation.input.left', id: 'dsh-multimodal-support-picker', order: 20,
           inject: () => ({ translate: ctx.locale.bind(PICKER_NS), conversation: ctx.get('conversation') }),
-        }, MediaPicker))
+        }, MediaPicker)), 'dsh-multimodal-support: composer picker')
 
         const mmModel = createCardModel(ctx.configForms.get('dsh-multimodal'), BRIDGE_SPECS)
         const sesModel = createCardModel(ctx.configForms.get('dsh-opencode-session-header'), SESSION_SPECS)
@@ -294,15 +297,74 @@ window.__ModuleLoader__.load({
         const mmT = ctx.locale.bind(MM_NS)
         const sesT = ctx.locale.bind(SES_NS)
 
-        ctx.effect(() => ctx.configForms.whileServed(['dsh-multimodal'], () => ctx.slots.inject('plugins.item', () => ctx.slots.register({
-          name: 'plugins.item', id: 'dsh-multimodal', order: 31, label: () => mmT('title'), locale: MM_NS,
-          inject: () => mmModel.inject(),
-        }, BridgeSettingsCard))), 'dsh-multimodal-support: bridge settings card')
+        function BridgeRowCard(props) {
+          const state = props.useFormStore(s => s)
+          return renderBridge(props.view, state, props, props.t)
+        }
+        function SessionRowCard(props) {
+          const state = props.useFormStore(s => s)
+          return renderSession(props.view, state, props, props.t)
+        }
+        function BundleSettingsPage() {
+          const [tab, setTab] = React.useState('bridge')
+          const mmState = React.useSyncExternalStore(cb => mmModel.store.subscribe(cb), () => mmModel.store.getSnapshot())
+          const sesState = React.useSyncExternalStore(cb => sesModel.store.subscribe(cb), () => sesModel.store.getSnapshot())
+          const tabBtn = (key, label) => h('button', {
+            key, type: 'button', className: 'dmm-tab' + (tab === key ? ' dmm-tab-active' : ''),
+            onClick: () => setTab(key),
+          }, label)
+          return h('div', null,
+            h('style', null, FORM_CSS),
+            h('div', { className: 'dmm-tabs', role: 'tablist' },
+              tabBtn('bridge', mmT('tabBridge')),
+              tabBtn('session', mmT('tabSession'))),
+            tab === 'bridge'
+              ? renderBridge('page', mmState, mmModel.actions, mmT)
+              : renderSession('page', sesState, sesModel.actions, sesT))
+        }
 
-        ctx.effect(() => ctx.configForms.whileServed(['dsh-opencode-session-header'], () => ctx.slots.inject('plugins.item', () => ctx.slots.register({
-          name: 'plugins.item', id: 'dsh-opencode-session-header', order: 32, label: () => sesT('title'), locale: SES_NS,
-          inject: () => sesModel.inject(),
-        }, SessionSettingsCard))), 'dsh-multimodal-support: session header settings card')
+        function SettingsSectionPage() {
+          const [tab, setTab] = React.useState('bridge')
+          const mmState = React.useSyncExternalStore(cb => mmModel.store.subscribe(cb), () => mmModel.store.getSnapshot())
+          const sesState = React.useSyncExternalStore(cb => sesModel.store.subscribe(cb), () => sesModel.store.getSnapshot())
+          const tabBtn = (key, label) => h('button', {
+            key, type: 'button', className: 'dmm-tab' + (tab === key ? ' dmm-tab-active' : ''),
+            onClick: () => setTab(key),
+          }, label)
+          return h('div', { style: { boxSizing: 'border-box', width: '100%', padding: '4px 4px 24px' }, 'data-dsh-multimodal-settings': '' },
+            h('style', null, FORM_CSS),
+            h('div', { style: { marginBottom: '10px', fontSize: '15px', fontWeight: 600 } }, mmT('nav')),
+            h('div', { style: { marginBottom: '12px', fontSize: '12px', opacity: '.75' } }, mmT('description')),
+            h('div', { className: 'dmm-tabs', role: 'tablist' },
+              tabBtn('bridge', mmT('tabBridge')),
+              tabBtn('session', mmT('tabSession'))),
+            tab === 'bridge'
+              ? renderBridge('page', mmState, mmModel.actions, mmT)
+              : renderSession('page', sesState, sesModel.actions, sesT))
+        }
+
+        ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section', id: 'dsh-multimodal-support', order: 16, label: () => mmT('nav'), locale: MM_NS,
+        }, SettingsSectionPage)), 'dsh-multimodal-support: settings sidebar section')
+        ctx.effect(() => ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+          name: 'settings.section.icon', id: 'dsh-multimodal-support', label: () => mmT('nav'),
+        }, NavIcon)), 'dsh-multimodal-support: settings sidebar icon')
+
+        // Bundle detail page form (between description and component rows), keyed by npm package name.
+        ctx.effect(() => ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config', key: 'dsh-multimodal-support', locale: MM_NS,
+        }, BundleSettingsPage)), 'dsh-multimodal-support: bundle settings page')
+
+        // Each component row gets a Configure control that opens its own settings page.
+        ctx.effect(() => ctx.configForms.whileServed(['dsh-multimodal'], () => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
+          name: 'plugins.row.config', key: 'dsh-multimodal-support#dsh-multimodal', locale: MM_NS,
+          inject: () => mmModel.rowFace(),
+        }, BridgeRowCard))), 'dsh-multimodal-support: bridge row settings page')
+
+        ctx.effect(() => ctx.configForms.whileServed(['dsh-opencode-session-header'], () => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
+          name: 'plugins.row.config', key: 'dsh-multimodal-support#dsh-opencode-session-header', locale: SES_NS,
+          inject: () => sesModel.rowFace(),
+        }, SessionRowCard))), 'dsh-multimodal-support: session row settings page')
       },
     }
   },

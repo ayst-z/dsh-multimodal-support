@@ -18,7 +18,7 @@ function tinyMp4(seconds = 5) {
 
 test('manifest rows match component names, are enabled by default, and schemas have 16+5 volatile fields', async () => {
   const text = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
-  assert.match(text, /id: dsh-multimodal\s*\n\s*name: 'dsh-multimodal-support\/multimodal'/)
+  assert.match(text, /id: dsh-multimodal\s*\n\s*name: 'dsh-multimodal-support'/)
   assert.match(text, /id: dsh-opencode-session-header\s*\n\s*name: 'dsh-multimodal-support\/opencode-session-header'/)
   assert.doesNotMatch(text, /disabled:\s*true/)
   const b = MultimodalConfig({})

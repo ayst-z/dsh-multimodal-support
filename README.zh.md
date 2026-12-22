@@ -15,10 +15,13 @@
 
 ## 设置入口（界面表单 + 配置文件）
 
-打开 DSH **「插件」页**，可以直接看到两张设置卡片（点击展开表单、改完点「保存设置」）：
+有三个入口都能直接打开设置表单（改完点「保存设置」）：
 
-- **`dsh-multimodal`**（多模态桥接设置）
-- **`dsh-opencode-session-header`**（OpenCode 会话头设置）
+1. **设置弹窗左侧栏「多模态支持」**：点左下角设置打开 `设置` 窗口，左侧导航里与「MemOS 记忆」同级会出现 **`多模态支持`**，内含「桥接设置」和「OpenCode 会话头设置」两个标签页。
+2. **插件页组合包详情**：「插件」→「已安装」→ 点击组合包卡片 `DSH Multimodal Support`，在说明文字下方、组件列表上方直接显示双标签设置表单。
+3. **单个组件行的「配置」按钮**：在上述组合包详情页的「包含的组件」里，每个组件行右侧（开关旁）有「配置」按钮，点开进入该组件自己的设置页。
+
+模块对应关系：`dsh-multimodal`（桥接，主行 `name` 为裸包名 `dsh-multimodal-support`）和 `dsh-opencode-session-header`（子路径 `dsh-multimodal-support/opencode-session-header`）。
 
 所有设置项都在 `Config` 中声明为 **`.volatile()`**：保存后**立即对运行中的桥接和工具生效，不重启也不重挂载插件**，并由官方设置服务持久化到 profile 的补丁配置。也可手动在 `cordis.patch.yml` 写 `- id: dsh-multimodal` / `config:` 覆盖。
 

@@ -49,7 +49,12 @@ test('client registers composer button and two settings cards whose forms stage 
   }
   vm.runInNewContext(code, sandbox)
   assert.equal(loadedModule.id, 'dsh-multimodal-support')
-  const ReactStub = { createElement: (type, props, ...children) => ({ type, props, children }), useRef: () => ({ current: null }), useState: v => [v, () => {}] }
+  const ReactStub = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useRef: () => ({ current: null }),
+    useState: v => [v, () => {}],
+    useSyncExternalStore: (_sub, get) => get(),
+  }
   const primitiveStub = {
     SettingsFormModel: FakeSettingsFormModel,
     SettingsForm: 'SettingsForm', SettingsValueField: 'SettingsValueField',
@@ -71,7 +76,7 @@ test('client registers composer button and two settings cards whose forms stage 
     effect(fn) { const d = fn(); effectDisposers.push(d); return d },
     get() { return {} },
     locale: {
-      register: (ns, lang, dict) => { dicts.set(ns + ':' + lang, dict); return () => {} },
+      register: (ns, langs) => { for (const [l, d] of Object.entries(langs)) dicts.set(ns + ':' + l, d); return () => {} },
       bind: ns => key => dicts.get(ns + ':en')?.[key] ?? key,
     },
     slots: {
@@ -84,12 +89,24 @@ test('client registers composer button and two settings cards whose forms stage 
     },
   }
   mod.apply(ctx)
-  const itemSlots = slotsRegistered.filter(s => s.slotName === 'plugins.item')
-  assert.deepEqual(itemSlots.map(s => s.opts.id).sort(), ['dsh-multimodal', 'dsh-opencode-session-header'])
+  assert.equal(slotsRegistered.filter(s => s.slotName === 'plugins.item').length, 0)
+  assert.equal(slotsRegistered.filter(s => s.slotName === 'settings.section' && s.opts.id === 'dsh-multimodal-support').length, 1)
+  assert.equal(slotsRegistered.filter(s => s.slotName === 'settings.section.icon' && s.opts.id === 'dsh-multimodal-support').length, 1)
+  const bundleSlots = slotsRegistered.filter(s => s.slotName === 'plugins.bundle.config')
+  assert.equal(bundleSlots.length, 1)
+  assert.equal(bundleSlots[0].opts.key, 'dsh-multimodal-support')
+  const rowSlots = slotsRegistered.filter(s => s.slotName === 'plugins.row.config')
+  assert.deepEqual(rowSlots.map(s => s.opts.key).sort(), ['dsh-multimodal-support#dsh-multimodal', 'dsh-multimodal-support#dsh-opencode-session-header'])
   assert.equal(slotsRegistered.filter(s => s.slotName === 'conversation.input.left').length, 1)
-  assert.ok(itemSlots.every(s => s.opts.label().length > 0))
 
-  const bridgeFace = itemSlots.find(s => s.opts.id === 'dsh-multimodal').opts.inject()
+  // Render bundle settings page with default tab and verify SettingsForm tree appears
+  const tree = bundleSlots[0].Component({})
+  assert.ok(tree && typeof tree === 'object')
+  const rowFace = rowSlots[0].opts.inject()
+  const rowCard = rowSlots[0].Component({ edit: rowFace.edit, resetField: rowFace.resetField, save: rowFace.save, discard: rowFace.discard, useFormStore: sel => sel(rowFace.hooks.formStore.getSnapshot()), view: 'page', t: ctx.locale.bind(rowSlots[0].opts.locale) })
+  assert.ok(rowCard && rowCard.type === 'SettingsForm')
+
+  const bridgeFace = rowSlots[0].opts.inject()
   bridgeFace.edit('maxVideoDurationSeconds', '45')
   bridgeFace.edit('includeHistory', 'false')
   await bridgeFace.save()
@@ -97,8 +114,5 @@ test('client registers composer button and two settings cards whose forms stage 
     { op: 'set', path: ['maxVideoDurationSeconds'], value: 45 },
     { op: 'set', path: ['includeHistory'], value: false },
   ])
-  bridgeFace.edit('maxVideoDurationSeconds', '999999')
-  assert.equal(bridgeFace, bridgeFace)
-
   for (const d of effectDisposers.reverse()) if (typeof d === 'function') d()
 })

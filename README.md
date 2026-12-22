@@ -26,7 +26,7 @@ You can toggle each component on/off in **Plugins**, and configure each via its 
 
 ## Settings (UI + YAML)
 
-Open **Plugins**: both components appear as settings cards — `dsh-multimodal (bridge settings)` and `dsh-opencode-session-header`. Edit fields and click **Save settings**.
+Settings are available in three places: **Settings dialog left sidebar → `Multimodal Support` / `多模态支持`** (`settings.section`, with Bridge and Session-header tabs), **Plugins → the `dsh-multimodal-support` bundle detail page** (tabbed form between description and rows via `plugins.bundle.config`), and **each component row’s `Configure` button** (`plugins.row.config`). Edit fields and click **Save settings**.
 
 - Every setting below is declared `.volatile()` in its `Config` schema: saving updates live request handling **immediately without remounting or restarting DSH**, and persists through DSH's configuration editor to the profile patch file.
 - Leaving a field blank (or using its reset button) reverts it to the composition layer / schema default.
