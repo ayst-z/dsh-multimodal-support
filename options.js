@@ -4,7 +4,7 @@ export const DEFAULT_TARGET_HOSTS = ['opencode.ai', 'api.kimi.com']
 export const DEFAULT_SESSION_PROVIDERS = ['opencode-go', 'opencode-go-responses', 'opencode-go-messages', 'opencode-go-google']
 
 export const VIDEO_MODEL_LIST = [
-  'glm-5.3-flash', 'kimi-k3', 'kimi-k3.1-pro', 'kimi-k3.1-pro-fast',
+  'glm-5.3-flash', 'kimi-k3', 'kimi-k3.1-pro', 'kimi-k3.1-pro-fast', 'kimi-k3.2-flash',
   'mimo-v2.6-flash', 'mimo-v2.6-pro', 'minimax-m3.1-flash', 'minimax-m4', 'step-5',
   'kimi-for-coding', 'kimi-for-coding-highspeed', 'k3', 'k3.1-pro', 'k3.1-pro-highspeed', 'k3.2-flash',
 ]

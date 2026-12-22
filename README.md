@@ -100,7 +100,7 @@ Use `--profile desktop` for desktop profile users.
 
 ## Built-in model & format support
 
-- Video: OpenCode Go `glm-5.3-flash`, `kimi-k3`, `kimi-k3.1-pro`, `kimi-k3.1-pro-fast`, `mimo-v2.6-flash`, `mimo-v2.6-pro`, `minimax-m3.1-flash`, `minimax-m4`, `step-5`; Kimi Code `kimi-for-coding`, `kimi-for-coding-highspeed`, `k3`, `k3.1-pro`, `k3.1-pro-highspeed`, `k3.2-flash` (`k3-256k` not included).
+- Video: OpenCode Go `glm-5.3-flash`, `kimi-k3`, `kimi-k3.1-pro`, `kimi-k3.1-pro-fast`, `kimi-k3.2-flash`, `mimo-v2.6-flash`, `mimo-v2.6-pro`, `minimax-m3.1-flash`, `minimax-m4`, `step-5`; Kimi Code `kimi-for-coding`, `kimi-for-coding-highspeed`, `k3`, `k3.1-pro`, `k3.1-pro-highspeed`, `k3.2-flash` (`k3-256k` not included).
 - Audio: OpenCode Go `mimo-v2.6-flash` and `mimo-v2.6-pro` (`input_audio.data` raw base64).
 - Formats: `.mp4`, `.mov`, `.avi` video; `.mp3`, `.wav`, `.m4a`, `.aac` audio.
 - Media bridge covers `/chat/completions` on configured `targetHosts` only (Responses, Messages, and Google endpoints are not media-rewritten; `opencode-session-header` still applies to them).

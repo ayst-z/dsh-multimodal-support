@@ -68,7 +68,7 @@ dsh plugin --profile desktop add https://github.com/ayst-z/dsh-multimodal-suppor
 ```
 
 - DSH 版本要求 `^0.3.0-rc.4`（在 `0.3.0-rc.4` 实测）；需自行配好 `opencode-go` 或 `kimi-coding` 供应商与密钥，插件不创建路由也不读密钥。
-- 内置视频模型：OpenCode Go `glm-5.3-flash`、`kimi-k3`、`kimi-k3.1-pro`、`kimi-k3.1-pro-fast`、`mimo-v2.6-flash`、`mimo-v2.6-pro`、`minimax-m3.1-flash`、`minimax-m4`、`step-5`；Kimi Code `kimi-for-coding`、`kimi-for-coding-highspeed`、`k3`、`k3.1-pro`、`k3.1-pro-highspeed`、`k3.2-flash`（不含 `k3-256k`）。可用 `extraVideoModels` 扩展。
+- 内置视频模型：OpenCode Go `glm-5.3-flash`、`kimi-k3`、`kimi-k3.1-pro`、`kimi-k3.1-pro-fast`、`kimi-k3.2-flash`、`mimo-v2.6-flash`、`mimo-v2.6-pro`、`minimax-m3.1-flash`、`minimax-m4`、`step-5`；Kimi Code `kimi-for-coding`、`kimi-for-coding-highspeed`、`k3`、`k3.1-pro`、`k3.1-pro-highspeed`、`k3.2-flash`（不含 `k3-256k`）。可用 `extraVideoModels` 扩展。
 - 内置音频模型：OpenCode Go `mimo-v2.6-flash`、`mimo-v2.6-pro`。可用 `extraAudioModels` 扩展。
 - 格式：视频 `.mp4/.mov/.avi`，音频 `.mp3/.wav/.m4a/.aac`。桥只改写目标 `targetHosts` 的 HTTPS `/chat/completions`。
 
