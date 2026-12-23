@@ -1,4 +1,4 @@
-# dsh-multimodal-support bundle: both components enabled by default.
+# dsh-multimodal-support bundle: all three components enabled by default.
 # The dsh-multimodal row uses the bare package name so dsh-client-modules mounts client.js.
 - insert:
     - id: dsh-multimodal
@@ -6,4 +6,7 @@
       config: {}
     - id: dsh-opencode-session-header
       name: 'dsh-multimodal-support/opencode-session-header'
+      config: {}
+    - id: dsh-multimodal-generation
+      name: 'dsh-multimodal-support/generation'
       config: {}

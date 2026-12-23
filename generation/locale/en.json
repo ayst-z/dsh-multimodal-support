@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Media generation",
+    "description": "Image, audio and video generation and editing tools: image_generate / image_edit / audio_generate / audio_edit / video_generate / video_edit, with image_settings / media_settings for models and options; generation settings and keys live in ~/.dsh/dsh-multimodal-support/media.json.",
+    "detail": "docs/DETAIL.md"
+  }
+}

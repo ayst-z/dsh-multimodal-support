@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "媒体生成",
+    "description": "图像、音频、视频生成与编辑工具：image_generate / image_edit / audio_generate / audio_edit / video_generate / video_edit，配套 image_settings / media_settings 查看与切换模型和参数；生成配置与密钥单独保存在 ~/.dsh/dsh-multimodal-support/media.json。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { apply as applyBridge } from '../multimodal.js'
 import { apply as applySession } from '../opencode-session-header.js'
+import { apply as applyGenerationRow, inject as generationInject, resolveGenerationOptions } from '../generation.js'
+import { apply as applyRoot } from '../index.js'
 import { MultimodalConfig, SessionHeaderConfig } from '../config.js'
 import { MEDIA_TOOL_TAG, createLocalMediaReader, createNativeMediaFetch, transformChatBody } from '../media.js'
 
@@ -16,14 +18,21 @@ function tinyMp4(seconds = 5) {
   return moov
 }
 
-test('manifest rows match component names, are enabled by default, and schemas have 16+5 volatile fields', async () => {
+test('manifest has exactly three component rows (bridge, session header, media generation), enabled by default, and schemas have 18+5 volatile fields', async () => {
   const text = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
   assert.match(text, /id: dsh-multimodal\s*\n\s*name: 'dsh-multimodal-support'/)
   assert.match(text, /id: dsh-opencode-session-header\s*\n\s*name: 'dsh-multimodal-support\/opencode-session-header'/)
+  assert.match(text, /id: dsh-multimodal-generation\s*\n\s*name: 'dsh-multimodal-support\/generation'/)
+  assert.equal((text.match(/^\s*- id: /gm) || []).length, 3, 'bundle patch inserts exactly three component rows')
   assert.doesNotMatch(text, /disabled:\s*true/)
   const b = MultimodalConfig({})
-  assert.equal(Object.keys(MultimodalConfig.dict).length, 16)
+  assert.equal(Object.keys(MultimodalConfig.dict).length, 18)
+  assert.equal(b.mediaPreview.get(), true)
+  assert.equal(b.mediaAutoplay.get(), false)
   assert.equal(b.maxVideoSizeMiB.get(), 40)
+  assert.equal(b.maxPdfSizeMiB.get(), 32)
+  assert.deepEqual(b.modelOverrides.get(), [])
+  for (const gone of ['extraVideoModels', 'extraAudioModels', 'extraPdfModels']) assert.equal(gone in MultimodalConfig.dict, false)
   assert.equal(b.maxVideoDurationSeconds.get(), 600)
   assert.equal(SessionHeaderConfig({}).prefix.get(), 'ses_dsh_')
 })
@@ -38,7 +47,7 @@ test('size, duration, total-budget and switch settings govern inlining and tools
   const baseBody = () => ({ model: 'glm-5.3-flash', messages: [{ role: 'user', content: [{ type: 'text', text: '看 short.mp4 和 long.mp4' }] }] })
   const run = async settings => {
     const body = baseBody()
-    const r = await transformChatBody(body, async () => { throw new Error('none') }, { readLocalMedia, cwd: dir, settings })
+    const r = await transformChatBody(body, async () => { throw new Error('none') }, { readLocalMedia, cwd: dir, settings: { modelOverrides: ['glm-5.3-flash: video'], ...settings } })
     return { r, parts: body.messages[0].content }
   }
   const limited = await run({ maxVideoDurationSeconds: 30 })
@@ -53,15 +62,17 @@ test('size, duration, total-budget and switch settings govern inlining and tools
   assert.equal(noScan.r.changed, false)
   const excluded = await run({ disabledModels: ['glm-5.3-flash'] })
   assert.equal(excluded.r.changed, false)
+  const undeclared = await transformChatBody(baseBody(), async () => { throw new Error('none') }, { readLocalMedia, cwd: dir, settings: {} })
+  assert.equal(undeclared.changed, false) // no static model list and no declared modalities -> untouched
 
   const hist = await transformChatBody({ model: 'glm-5.3-flash', messages: [
     { role: 'user', content: [{ type: 'text', text: '先看 short.mp4' }] },
     { role: 'user', content: [{ type: 'text', text: '再看 long.mp4' }] },
-  ] }, async () => { throw new Error('none') }, { readLocalMedia, cwd: dir, settings: { includeHistory: false } })
+  ] }, async () => { throw new Error('none') }, { readLocalMedia, cwd: dir, settings: { includeHistory: false, modelOverrides: ['glm-5.3-flash: video'] } })
   assert.equal(hist.mediaCount, 1)
 
   const hostSwitchCalls = []
-  const nf = createNativeMediaFetch(async (url, init) => { hostSwitchCalls.push(init.body); return new Response('ok') }, async () => { throw new Error('none') }, { readLocalMedia, resolveSettings: () => ({ targetHosts: ['relay.example.com'], extraVideoModels: ['custom-v'] }) })
+  const nf = createNativeMediaFetch(async (url, init) => { hostSwitchCalls.push(init.body); return new Response('ok') }, async () => { throw new Error('none') }, { readLocalMedia, resolveSettings: () => ({ targetHosts: ['relay.example.com'], modelOverrides: ['custom-v: video'] }) })
   const bodyStr = JSON.stringify({ model: 'custom-v', messages: [{ role: 'user', content: [{ type: 'text', text: '看 short.mp4' }] }] })
   await nf('https://relay.example.com/chat/completions', { method: 'POST', body: bodyStr })
   assert.equal(hostSwitchCalls.length, 1)
@@ -71,7 +82,7 @@ test('size, duration, total-budget and switch settings govern inlining and tools
 
   // Volatile refs update without re-calling apply (tools read live config)
   let maxSec = 120
-  const rawConfig = { enableBridge: { get: () => true }, maxVideoDurationSeconds: { get: () => maxSec } }
+  const rawConfig = { enableBridge: { get: () => true }, maxVideoDurationSeconds: { get: () => maxSec }, modelOverrides: ['glm-5.3-flash: video'] }
   const tools = new Map()
   const disposers = []
   const ctx = { logger: { info() {}, warn() {} }, on() {}, get() { return undefined }, effect(fn) { const d = fn(); disposers.push(d); return d }, tools: { register(def) { tools.set(def.name, def); return () => tools.delete(def.name) } } }
@@ -98,4 +109,45 @@ test('session header component reads volatile settings live on every request', (
   const h2 = new Headers()
   handler({ provider: 'opencode-go', baseURL: 'https://other', sessionId: 'session-abc' }, h2, next)
   assert.equal(h2.get('x-opencode-session'), 'p_two_abc')
+})
+
+test('media generation is its own third component row: root apply only bridges, generation.js registers the 8 tools exactly once', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'mm-row-split-'))
+  const GEN_TOOLS = ['audio_edit', 'audio_generate', 'image_edit', 'image_generate', 'image_settings', 'media_settings', 'video_edit', 'video_generate']
+  const registrations = []
+  const makeCtx = () => {
+    const tools = new Map()
+    const disposers = []
+    const ctx = {
+      logger: { info() {}, warn() {} },
+      on() {},
+      get() { return undefined },
+      effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); return dispose },
+      tools: { register(def) { registrations.push(def.name); tools.set(def.name, def); return () => tools.delete(def.name) } },
+    }
+    return { ctx, tools, disposeAll() { for (const d of disposers.splice(0).reverse()) { try { d() } catch {} } } }
+  }
+
+  assert.deepEqual(generationInject, ['tools'])
+  assert.deepEqual(resolveGenerationOptions({ directory: 'x' }), { directory: 'x' }, 'row config is used directly')
+  assert.deepEqual(resolveGenerationOptions({ generation: { directory: 'x' } }), { directory: 'x' }, 'legacy nested generation object still accepted')
+  assert.deepEqual(resolveGenerationOptions(undefined), {})
+
+  // Bundle root keeps its original export surface but no longer mounts generation tools.
+  const a = makeCtx()
+  try {
+    applyRoot(a.ctx, {})
+    for (const name of GEN_TOOLS) assert.equal(a.tools.has(name), false, name + ' must not be registered by the bundle root')
+    assert.ok(a.tools.has('read_video'), 'bridge tools are still registered by the root row')
+  } finally { a.disposeAll() }
+
+  // The third row owns generation: one registration per tool, nothing else.
+  const b = makeCtx()
+  try {
+    const handle = applyGenerationRow(b.ctx, { directory: join(rootDir, 'own'), moDirectory: join(rootDir, 'mo-home') })
+    assert.ok(handle && typeof handle.dispose === 'function')
+    assert.deepEqual([...b.tools.keys()].sort(), [...GEN_TOOLS].sort())
+    for (const name of GEN_TOOLS) assert.equal(registrations.filter(n => n === name).length, 1, name + ' registered exactly once')
+    await handle.store.read()
+  } finally { b.disposeAll() }
 })

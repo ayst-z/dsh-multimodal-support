@@ -1,0 +1,169 @@
+{
+  "patch": "kernel-tool-read-titles",
+  "description": "Map media/PDF read tools to read variant and native localized tool.title.* labels in @deepseek-ai/dsh-client-ui-tool and @deepseek-ai/dsh-client-ui-conversation.",
+  "targetDshVersion": "0.3.0-rc.4",
+  "packageVersions": {
+    "@deepseek-ai/dsh-client-ui-tool": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-conversation": "0.3.0-rc.4"
+  },
+  "appAsar": {
+    "observedBaseSha256": "ef233e9f95a5117b20a9b9233e83967f6c1216f3f0df944a3edeb90565f2c57a",
+    "observedBaseSize": 224880243,
+    "patchedSha256": "dc1eec6a7a459b47663b2575bd14546c64984914d4b3f1f76a2bba689069d169",
+    "patchedSize": 224883179,
+    "note": "observedBaseSha256 is the local pre-patch archive (already carried earlier video/PDF modality kernel changes); apply.mjs matches exact source anchors rather than requiring this exact archive hash, so it also works on stock 0.3.0-rc.4 when anchors match.",
+    "verification": {
+      "checkedEntries": 23208,
+      "unexpectedDiffs": 0,
+      "syntaxCheck": "node --check passed on both patched lib/client.js bundles"
+    }
+  },
+  "mappings": {
+    "read_video": {
+      "variant": "read",
+      "titleKey": "tool.title.readVideo"
+    },
+    "view_video": {
+      "variant": "read",
+      "titleKey": "tool.title.readVideo"
+    },
+    "read_audio": {
+      "variant": "read",
+      "titleKey": "tool.title.readAudio"
+    },
+    "listen_audio": {
+      "variant": "read",
+      "titleKey": "tool.title.readAudio"
+    },
+    "read_pdf": {
+      "variant": "read",
+      "titleKey": "tool.title.readPdf"
+    },
+    "load_media": {
+      "variant": "read",
+      "titleKey": "tool.title.readMedia"
+    }
+  },
+  "localeNamespace": "conversation",
+  "localeBundle": "dsh/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js (inline flat keys) + src/client/locales.ts",
+  "locales": {
+    "zh": {
+      "tool.title.readVideo": "读取视频",
+      "tool.title.readAudio": "读取音频",
+      "tool.title.readPdf": "读取 PDF",
+      "tool.title.readMedia": "读取媒体"
+    },
+    "en": {
+      "tool.title.readVideo": "Read video",
+      "tool.title.readAudio": "Read audio",
+      "tool.title.readPdf": "Read PDF",
+      "tool.title.readMedia": "Read media"
+    },
+    "ja": {
+      "tool.title.readVideo": "動画を読み取り",
+      "tool.title.readAudio": "音声を読み取り",
+      "tool.title.readPdf": "PDFを読み取り",
+      "tool.title.readMedia": "メディアを読み取り"
+    },
+    "es": {
+      "tool.title.readVideo": "Leer video",
+      "tool.title.readAudio": "Leer audio",
+      "tool.title.readPdf": "Leer PDF",
+      "tool.title.readMedia": "Leer medios"
+    },
+    "fr": {
+      "tool.title.readVideo": "Lire la vidéo",
+      "tool.title.readAudio": "Lire l'audio",
+      "tool.title.readPdf": "Lire le PDF",
+      "tool.title.readMedia": "Lire le média"
+    },
+    "de": {
+      "tool.title.readVideo": "Video lesen",
+      "tool.title.readAudio": "Audio lesen",
+      "tool.title.readPdf": "PDF lesen",
+      "tool.title.readMedia": "Medien lesen"
+    },
+    "ru": {
+      "tool.title.readVideo": "Читать видео",
+      "tool.title.readAudio": "Читать аудио",
+      "tool.title.readPdf": "Читать PDF",
+      "tool.title.readMedia": "Читать медиа"
+    },
+    "pt": {
+      "tool.title.readVideo": "Ler vídeo",
+      "tool.title.readAudio": "Ler áudio",
+      "tool.title.readPdf": "Ler PDF",
+      "tool.title.readMedia": "Ler mídia"
+    }
+  },
+  "probesVerified": {
+    "read_video": [
+      "read",
+      "tool.title.readVideo"
+    ],
+    "read_audio": [
+      "read",
+      "tool.title.readAudio"
+    ],
+    "read_pdf": [
+      "read",
+      "tool.title.readPdf"
+    ],
+    "load_media": [
+      "read",
+      "tool.title.readMedia"
+    ],
+    "view_video": [
+      "read",
+      "tool.title.readVideo"
+    ],
+    "listen_audio": [
+      "read",
+      "tool.title.readAudio"
+    ]
+  },
+  "files": [
+    {
+      "path": "dsh/node_modules/@deepseek-ai/dsh-client-ui-tool/lib/client.js",
+      "runtimeUsed": true,
+      "originalSha256": "70f7d19a5f4e4e208295beb76cf54f492130aaca541d62d0713c33584fcd171c",
+      "patchedSha256": "55252df149978c8e1b013faf8b93961d3e407b30abc61191e16097176dfef1c2",
+      "sizeBefore": 175393,
+      "sizeAfter": 175703,
+      "diffFile": "files/dsh__node_modules__@deepseek-ai__dsh-client-ui-tool__lib__client.js.diff"
+    },
+    {
+      "path": "dsh/node_modules/@deepseek-ai/dsh-client-ui-tool/src/client/tool/models/tool-call-model.ts",
+      "runtimeUsed": false,
+      "originalSha256": "842bfe58676dc6175d3c7d833a6d4d183a47007fcbab778eb8caa82f8a2fe1bf",
+      "patchedSha256": "e6962621e745506eddf15f1fbfcbaaedb5e574a4ecef7afe0cdb448e76176024",
+      "sizeBefore": 20921,
+      "sizeAfter": 21279,
+      "diffFile": "files/dsh__node_modules__@deepseek-ai__dsh-client-ui-tool__src__client__tool__models__tool-call-model.ts.diff"
+    },
+    {
+      "path": "dsh/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js",
+      "runtimeUsed": true,
+      "originalSha256": "d1d427a7d8012fca7f5f6757a1ecaa0d3547576217cbbf8903b2f7010591481b",
+      "patchedSha256": "8ed2bc32a814b52b747e90ca8e68778bffabd8959f7ca102dddedb0909c04c17",
+      "sizeBefore": 734801,
+      "sizeAfter": 736043,
+      "diffFile": "files/dsh__node_modules__@deepseek-ai__dsh-client-ui-conversation__lib__client.js.diff"
+    },
+    {
+      "path": "dsh/node_modules/@deepseek-ai/dsh-client-ui-conversation/src/client/locales.ts",
+      "runtimeUsed": false,
+      "originalSha256": "56be98bd7041a97208e82ad4f8c318d50b316da7aaace4ce21691547431855dc",
+      "patchedSha256": "217bf525948acd50d01cd47b47f087a345e57f01bea94cc61fc5f9b4f2aa3266",
+      "sizeBefore": 183960,
+      "sizeAfter": 185330,
+      "diffFile": "files/dsh__node_modules__@deepseek-ai__dsh-client-ui-conversation__src__client__locales.ts.diff"
+    }
+  ],
+  "appliedInstall": {
+    "method": "in-place-overwrite (atomic rename blocked by running Electron lock)",
+    "backupFolderName": "tool-read-titles-2026-12-23T13-26-39-406Z",
+    "defaultBackupRoot": "~/.dsh/backups",
+    "restartRequired": true
+  }
+}

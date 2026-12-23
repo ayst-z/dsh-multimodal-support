@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DSH Multimodal Support 全模态输入",
-    "description": "为 OpenCode Go 与 Kimi Code 提供原生音视频输入、可调桥接/大小/时长设置与每会话请求头。",
+    "description": "为 DeepSeek Harness 提供视频/音频/PDF 原生输入桥接、可调桥接与大小/时长限制、规则驱动的每会话请求头、原生风格媒体卡片与工具行预览，以及图像/音频/视频生成与编辑（媒体生成子系统）。",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -6,8 +6,7 @@ import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_TARGET_HOSTS,
   normalizeBridgeOptions,
-  isVideoModelAllowed,
-  isAudioModelAllowed,
+  isMediaKindAllowed,
   maxBytesFor,
   maxTotalBytes,
   durationVerdict,
@@ -16,14 +15,15 @@ import {
 
 export const DEFAULT_MAX_AUDIO_BYTES = 20 * 1024 * 1024
 export const DEFAULT_MAX_VIDEO_BYTES = 40 * 1024 * 1024
+export const DEFAULT_MAX_PDF_BYTES = 32 * 1024 * 1024
 export const MEDIA_TOOL_TAG = '[dsh-multimodal-support:media-tool]'
 export const GUIDANCE_TAG = '[dsh-multimodal-support:native-input]'
 
 const GUIDANCE = [
   GUIDANCE_TAG,
-  'This request includes audio or video that the harness attached as native model input.',
-  'Perceive it directly and answer from what you hear or see; it is not a transcript.',
-  'Do not claim that you cannot hear or see audio or video, and do not run ffmpeg, ffprobe, whisper, ASR, OCR, or frame extraction merely to perceive it.',
+  'This request includes audio, video, or PDF documents that the harness attached as native model input.',
+  'Perceive audio and video directly and read PDF documents directly; answer from what you hear, see, or read in them, not from a guessed transcript.',
+  'Do not claim that you cannot hear, see, or read audio, video, or PDFs, and do not run ffmpeg, ffprobe, whisper, ASR, OCR, PDF text extraction, or frame extraction merely to perceive them.',
   'Use media or file tools only when the user asks for timestamps, a verbatim transcript, translation, clipping, or editing, or when a file cannot be attached natively.',
 ].join(' ')
 
@@ -35,15 +35,8 @@ const FORMATS = new Map([
   ['.mp4', { kind: 'video', format: 'mp4', mime: 'video/mp4' }],
   ['.mov', { kind: 'video', format: 'mov', mime: 'video/mov' }],
   ['.avi', { kind: 'video', format: 'avi', mime: 'video/avi' }],
+  ['.pdf', { kind: 'pdf', format: 'pdf', mime: 'application/pdf' }],
 ])
-
-export function isAudioMediaModel(model) {
-  return isAudioModelAllowed(model)
-}
-
-export function isNativeMediaModel(model) {
-  return isVideoModelAllowed(model)
-}
 
 export function bridgeProtocolForUrl(value, targetHosts) {
   try {
@@ -156,20 +149,25 @@ async function readBoundedFile(filePath, maxBytes, allowEmpty = false) {
   return data
 }
 
+function isPdfMagic(data) {
+  return data.length >= 5 && data.subarray(0, 5).toString('latin1') === '%PDF-'
+}
+
 export function createLocalMediaReader(options = {}) {
   const defaultAudio = options.maxAudioBytes ?? DEFAULT_MAX_AUDIO_BYTES
   const defaultVideo = options.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES
+  const defaultPdf = options.maxPdfBytes ?? DEFAULT_MAX_PDF_BYTES
   return async function readLocalMedia(candidate, cwd, limits) {
     const resolvedPath = resolveUserMediaPath(candidate, cwd)
     const realPath = await realpath(resolvedPath)
     const media = mediaKindForPath(realPath)
-    if (!media) throw new Error('file extension is not a supported audio or video format')
-    const fallback = media.kind === 'audio' ? defaultAudio : defaultVideo
+    if (!media) throw new Error('file extension is not a supported audio, video, or PDF format')
+    const fallback = media.kind === 'audio' ? defaultAudio : media.kind === 'pdf' ? defaultPdf : defaultVideo
+    const namedLimit = media.kind === 'audio' ? limits?.maxAudioBytes : media.kind === 'pdf' ? limits?.maxPdfBytes : limits?.maxVideoBytes
     const limit = typeof limits?.maxBytes === 'number' ? limits.maxBytes
-      : typeof (media.kind === 'audio' ? limits?.maxAudioBytes : limits?.maxVideoBytes) === 'number'
-        ? (media.kind === 'audio' ? limits.maxAudioBytes : limits.maxVideoBytes)
-        : fallback
+      : typeof namedLimit === 'number' ? namedLimit : fallback
     const data = await readBoundedFile(realPath, limit)
+    if (media.kind === 'pdf' && !isPdfMagic(data)) throw new Error('file content is not a PDF document')
     return { data, path: realPath, media }
   }
 }
@@ -178,25 +176,34 @@ export function createVerifiedMediaReader(attachmentRoot, options = {}) {
   const root = resolve(attachmentRoot)
   const defaultAudio = options.maxAudioBytes ?? DEFAULT_MAX_AUDIO_BYTES
   const defaultVideo = options.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES
+  const defaultPdf = options.maxPdfBytes ?? DEFAULT_MAX_PDF_BYTES
   let cachedRoot
   return async function readVerifiedMedia({ path: candidate, bytes, digest, media, maxBytes }) {
-    if (!media || (media.kind !== 'audio' && media.kind !== 'video')) throw new Error('unsupported media kind')
+    if (!media || (media.kind !== 'audio' && media.kind !== 'video' && media.kind !== 'pdf')) throw new Error('unsupported media kind')
     cachedRoot ??= await realpath(root)
     const realPath = await realpath(candidate)
     if (!isWithin(resolve(cachedRoot, 'files'), realPath)) throw new Error('attachment path is outside the file object store')
-    const limit = typeof maxBytes === 'number' ? maxBytes : (media.kind === 'audio' ? defaultAudio : defaultVideo)
+    const limit = typeof maxBytes === 'number' ? maxBytes : (media.kind === 'audio' ? defaultAudio : media.kind === 'pdf' ? defaultPdf : defaultVideo)
     if (Number(bytes) > limit) throw new Error('attachment exceeds the size limit')
     const data = await readBoundedFile(realPath, limit, true)
     const sha = createHash('sha256').update(data).digest('hex')
     if (data.byteLength !== Number(bytes) || !sha.startsWith(String(digest))) {
       throw new Error('attachment failed size or SHA-256 verification')
     }
+    if (media.kind === 'pdf' && !isPdfMagic(data)) throw new Error('attachment is not a PDF document')
     return data
   }
 }
 
-function nativePart(media, data, protocol) {
+function nativePart(media, data, protocol, name) {
   const base64 = data.toString('base64')
+  const fileName = name || 'document.pdf'
+  if (media.kind === 'pdf') {
+    if (protocol === 'anthropic') return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } }
+    if (protocol === 'google') return { inlineData: { mimeType: 'application/pdf', data: base64 } }
+    if (protocol === 'responses') return { type: 'input_file', filename: fileName, file_data: 'data:application/pdf;base64,' + base64 }
+    return { type: 'file', file: { filename: fileName, file_data: 'data:application/pdf;base64,' + base64 } }
+  }
   if (protocol === 'anthropic') {
     return { type: 'video', source: { type: 'base64', media_type: media.mime, data: base64 } }
   }
@@ -213,8 +220,65 @@ function nativePart(media, data, protocol) {
     : { type: 'video_url', video_url: { url: 'data:' + media.mime + ';base64,' + base64 } }
 }
 
+function regularFileName(media, name) {
+  if (name) return name
+  return media.kind === 'pdf' ? 'document.pdf' : media.kind + '.' + (media.format || 'bin')
+}
+
+// Protocol-level ordinary-file representation, used only after the upstream rejects a
+// request in which our transform had inlined media as native model input. pi-ai and
+// dsh-llm-pi-ai have no file/document ContentBlock (only text/image/thinking/toolCall),
+// so this has to be expressed on the wire. Returns undefined when the protocol has no
+// distinct ordinary-file form (google: inlineData with the original MIME is already it).
+function ordinaryFilePart(media, data, protocol, name) {
+  const base64 = data.toString('base64')
+  const fileName = regularFileName(media, name)
+  if (protocol === 'chat') {
+    // Open AI Chat Completions generic file part; same encoding as our PDF parts.
+    return { type: 'file', file: { filename: fileName, file_data: 'data:' + media.mime + ';base64,' + base64 } }
+  }
+  if (protocol === 'responses') {
+    return { type: 'input_file', filename: fileName, file_data: 'data:' + media.mime + ';base64,' + base64 }
+  }
+  if (protocol === 'anthropic') {
+    // Anthropic has no generic binary block: document+base64 is the closest ordinary-file
+    // form (official support is limited to PDF/plain text, so this is best effort).
+    return { type: 'document', source: { type: 'base64', media_type: media.mime, data: base64 } }
+  }
+  return undefined
+}
+
+function samePart(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+function emitNativePart(ctx, media, data, protocol, name) {
+  const part = nativePart(media, data, protocol, name)
+  if (typeof ctx.onNativePart === 'function') {
+    try {
+      ctx.onNativePart({
+        part,
+        fallback: ordinaryFilePart(media, data, protocol, name),
+        kind: media.kind,
+        name,
+        note: nativeNote(media, name),
+        regularNote: regularFileNote(name || regularFileName(media)),
+      })
+    } catch {}
+  }
+  return part
+}
+
+function nativeKindLabel(media) {
+  return media.kind === 'pdf' ? 'PDF document' : media.kind
+}
+
 function nativeNote(media, name) {
-  return '[Native ' + media.kind + ' ' + JSON.stringify(name) + ' is attached directly below as native model input. Perceive it directly without transcription or frame extraction.]'
+  return '[Native ' + nativeKindLabel(media) + ' ' + JSON.stringify(name) + ' is attached directly below as native model input. Perceive it directly without transcription or frame extraction.]'
+}
+
+function regularFileNote(name) {
+  return '[A file named ' + JSON.stringify(name) + ' is attached below as a regular file.]'
 }
 
 function ensureGuidance(messages) {
@@ -282,18 +346,23 @@ function ensureResponsesGuidance(body) {
 
 const HANDLE_SOURCE = '\\[File "((?:\\\\.|[^"\\\\])*)" \\((\\d+) bytes, sha256:([0-9a-f]{8})\\): verbatim read-only copy saved at "((?:\\\\.|[^"\\\\])*)"\\.[^\\]]*\\]'
 const TOOL_MARKER_RE = /\[dsh-multimodal-support:media-tool\]\s*(\{[^\n]*\})/
+const NATIVE_NOTE_RE = /\[Native (?:audio|video|PDF document) (?:"(?:\\.|[^"\\])*") is attached directly below as native model input\.[^\]]*\]/g
 
 const PROTOCOL_MEDIA_KINDS = new Map([
-  ['chat', new Set(['audio', 'video'])],
-  ['responses', new Set(['audio', 'video'])],
-  ['anthropic', new Set(['video'])],
-  ['google', new Set(['audio', 'video'])],
+  ['chat', new Set(['audio', 'video', 'pdf'])],
+  ['responses', new Set(['audio', 'video', 'pdf'])],
+  ['anthropic', new Set(['video', 'pdf'])],
+  ['google', new Set(['audio', 'video', 'pdf'])],
 ])
 
-function modelAllowsKind(model, kind, settings, protocol = 'chat') {
+function modelAllowsKind(model, kind, settings, protocol = 'chat', modalities, provider) {
   const kinds = PROTOCOL_MEDIA_KINDS.get(protocol)
-  if (kinds && !kinds.has(kind)) return false
-  return kind === 'audio' ? isAudioModelAllowed(model, settings) : isVideoModelAllowed(model, settings)
+  if (!kinds || !kinds.has(kind)) return false
+  return isMediaKindAllowed({ provider, model, kind, modalities, settings })
+}
+
+function markerKind(marker) {
+  return marker?.kind === 'audio' ? 'audio' : marker?.kind === 'pdf' ? 'pdf' : 'video'
 }
 
 function fileNameOf(value) {
@@ -301,12 +370,16 @@ function fileNameOf(value) {
 }
 
 async function scanTextMedia(text, ctx) {
-  const { model, protocol, settings, readMedia, readLocal, cwd, seenPaths, fits, spend } = ctx
+  const { model, protocol, settings, modalities, provider, readMedia, readLocal, cwd, seenPaths, fits, spend } = ctx
   const additions = []
   const notes = []
   let nextText = ''
   let cursor = 0
   let replaced = false
+  // Text the local-path scanner may inspect: native notes are masked (they mention a
+  // display filename that is not a user reference) and converted upload handles are
+  // blanked below, so one attachment is never inlined twice.
+  let residual = text.replace(NATIVE_NOTE_RE, match => ' '.repeat(match.length))
 
   if (settings.attachUserAttachments && typeof readMedia === 'function') {
     const handleRe = new RegExp(HANDLE_SOURCE, 'g')
@@ -315,7 +388,7 @@ async function scanTextMedia(text, ctx) {
       let name, filePath
       try { name = JSON.parse('"' + m[1] + '"'); filePath = JSON.parse('"' + m[4] + '"') } catch { continue }
       const media = mediaKindForPath(filePath)
-      if (!media || !modelAllowsKind(model, media.kind, settings, protocol)) continue
+      if (!media || !modelAllowsKind(model, media.kind, settings, protocol, modalities, provider)) continue
       const maxBytes = maxBytesFor(media.kind, settings)
       if (Number(m[2]) > maxBytes) continue
       let data
@@ -324,6 +397,7 @@ async function scanTextMedia(text, ctx) {
       nextText += text.slice(cursor, m.index) + nativeNote(media, name)
       cursor = handleRe.lastIndex
       replaced = true
+      residual = residual.slice(0, m.index) + ' '.repeat(handleRe.lastIndex - m.index) + residual.slice(handleRe.lastIndex)
       spend(data.byteLength)
       try { seenPaths.add(resolve(filePath)) } catch {}
       additions.push({ media, data, name })
@@ -331,14 +405,14 @@ async function scanTextMedia(text, ctx) {
   }
 
   if (settings.autoScanUserPaths && typeof readLocal === 'function') {
-    const limits = { maxAudioBytes: maxBytesFor('audio', settings), maxVideoBytes: maxBytesFor('video', settings) }
-    for (const candidate of extractMediaPathCandidates(text)) {
+    const limits = { maxAudioBytes: maxBytesFor('audio', settings), maxVideoBytes: maxBytesFor('video', settings), maxPdfBytes: maxBytesFor('pdf', settings) }
+    for (const candidate of extractMediaPathCandidates(residual)) {
       const absoluteCandidate = resolveUserMediaPath(candidate, cwd)
       let local
       try { local = await readLocal(candidate, cwd, limits) } catch { continue }
       if (!local?.media || !local?.data) continue
       if (seenPaths.has(absoluteCandidate) || seenPaths.has(local.path)) continue
-      if (!modelAllowsKind(model, local.media.kind, settings, protocol)) continue
+      if (!modelAllowsKind(model, local.media.kind, settings, protocol, modalities, provider)) continue
       if (!durationVerdict(local.data, local.media, settings).allowed || !fits(local.data.byteLength)) continue
       seenPaths.add(absoluteCandidate)
       seenPaths.add(local.path)
@@ -372,17 +446,18 @@ function stripToolMarker(text) {
 }
 
 function makeContext(body, model, protocol, readMedia, options) {
-  const settings = options.settings?._videoSet ? options.settings : normalizeBridgeOptions(options.settings)
+  const settings = options.settings?._bridgeNormalized ? options.settings : normalizeBridgeOptions(options.settings)
   const readLocal = options.readLocalMedia
   const cwd = typeof options.cwd === 'function' ? options.cwd() : options.cwd
   const budget = { spentBytes: 0 }
   const totalBudget = maxTotalBytes(settings)
   const ctx = {
-    model, protocol, settings, readMedia, readLocal, cwd,
+    model, protocol, settings, modalities: options.modalities, provider: options.provider, readMedia, readLocal, cwd,
     seenPaths: new Set(),
     fits: bytes => budget.spentBytes + bytes <= totalBudget,
     spend: bytes => { budget.spentBytes += bytes },
-    limits: { maxAudioBytes: maxBytesFor('audio', settings), maxVideoBytes: maxBytesFor('video', settings) },
+    limits: { maxAudioBytes: maxBytesFor('audio', settings), maxVideoBytes: maxBytesFor('video', settings), maxPdfBytes: maxBytesFor('pdf', settings) },
+    onNativePart: typeof options.onNativePart === 'function' ? options.onNativePart : undefined,
   }
   return ctx
 }
@@ -391,7 +466,7 @@ export async function transformChatBody(body, readMedia, options = {}) {
   let changed = false
   let mediaCount = 0
   if (!Array.isArray(body?.messages)) return { changed, mediaCount }
-  const settings0 = options.settings?._videoSet ? options.settings : normalizeBridgeOptions(options.settings)
+  const settings0 = options.settings?._bridgeNormalized ? options.settings : normalizeBridgeOptions(options.settings)
   if (!settings0.enableBridge) return { changed, mediaCount }
   const model = String(body.model ?? '')
   const ctx = makeContext(body, model, 'chat', readMedia, options)
@@ -413,7 +488,7 @@ export async function transformChatBody(body, readMedia, options = {}) {
       if (plan.additions.length === 0) { nextContent.push(part); continue }
       nextContent.push(plan.text === part.text ? part : { ...part, text: plan.text })
       for (const note of plan.notes) nextContent.push({ type: 'text', text: note })
-      for (const a of plan.additions) nextContent.push(nativePart(a.media, a.data, 'chat'))
+      for (const a of plan.additions) nextContent.push(emitNativePart(ctx, a.media, a.data, 'chat', a.name))
       changed = true
       messageChanged = true
       mediaCount += plan.additions.length
@@ -422,9 +497,19 @@ export async function transformChatBody(body, readMedia, options = {}) {
   }
 
   if (settings.attachToolResults && typeof readLocal === 'function') {
+    // Chat Completions `tool` messages are text-only. Native media (audio, video, PDF)
+    // travels in a `user` follow-up placed after the whole run of tool messages, so
+    // parallel tool results keep their required adjacency to the assistant tool_calls.
+    const nextMessages = []
+    let followUps = []
     for (let ti = 0; ti < body.messages.length; ti++) {
       const message = body.messages[ti]
-      if (message?.role !== 'tool') continue
+      if (message?.role !== 'tool') {
+        if (followUps.length > 0) { nextMessages.push(...followUps); followUps = [] }
+        nextMessages.push(message)
+        continue
+      }
+      nextMessages.push(message)
       if (!settings.includeHistory && ti <= lastUserIndex) continue
       const texts = typeof message.content === 'string'
         ? [message.content]
@@ -433,24 +518,28 @@ export async function transformChatBody(body, readMedia, options = {}) {
           : []
       const marker = markerFromTexts(texts)
       if (!marker) continue
-      if (Array.isArray(message.content) && message.content.some(p => p?.type === 'video_url' || p?.type === 'input_audio')) continue
+      if (Array.isArray(message.content) && message.content.some(p => p?.type === 'video_url' || p?.type === 'input_audio' || p?.type === 'file')) continue
       let local
       try { local = await readLocal(marker.path, ctx.cwd, limits) } catch { continue }
       if (!local?.media || !local?.data) continue
-      const expectedKind = marker.kind === 'audio' ? 'audio' : 'video'
-      if (local.media.kind !== expectedKind || !modelAllowsKind(model, expectedKind, settings, 'chat')) continue
+      const expectedKind = markerKind(marker)
+      if (local.media.kind !== expectedKind || !modelAllowsKind(model, expectedKind, settings, 'chat', ctx.modalities, ctx.provider)) continue
       if (!durationVerdict(local.data, local.media, settings).allowed || !fits(local.data.byteLength)) continue
       spend(local.data.byteLength)
-      const part = nativePart(local.media, local.data, 'chat')
-      if (typeof message.content === 'string') message.content = [{ type: 'text', text: stripToolMarker(message.content) }, part]
-      else if (Array.isArray(message.content)) {
-        const cleaned = message.content.map(p => p?.type === 'text' && typeof p.text === 'string' && p.text.includes(MEDIA_TOOL_TAG) ? { ...p, text: stripToolMarker(p.text) } : p)
-        cleaned.push(part)
-        message.content = cleaned
-      } else continue
+      const name = fileNameOf(marker.name ?? marker.path)
+      const part = emitNativePart(ctx, local.media, local.data, 'chat', name)
+      if (typeof message.content === 'string') message.content = [{ type: 'text', text: stripToolMarker(message.content) }]
+      else if (Array.isArray(message.content)) message.content = message.content.map(p => p?.type === 'text' && typeof p.text === 'string' && p.text.includes(MEDIA_TOOL_TAG) ? { ...p, text: stripToolMarker(p.text) } : p)
+      else continue
+      followUps.push({ role: 'user', content: [
+        { type: 'text', text: nativeNote(local.media, name) },
+        part,
+      ] })
       changed = true
       mediaCount += 1
     }
+    if (followUps.length > 0) { nextMessages.push(...followUps); followUps = [] }
+    if (changed) body.messages = nextMessages
   }
 
   if (changed && settings.injectGuidance) ensureGuidance(body.messages)
@@ -461,7 +550,7 @@ export async function transformAnthropicBody(body, readMedia, options = {}) {
   let changed = false
   let mediaCount = 0
   if (!Array.isArray(body?.messages)) return { changed, mediaCount }
-  const settings0 = options.settings?._videoSet ? options.settings : normalizeBridgeOptions(options.settings)
+  const settings0 = options.settings?._bridgeNormalized ? options.settings : normalizeBridgeOptions(options.settings)
   if (!settings0.enableBridge) return { changed, mediaCount }
   const model = String(body.model ?? '')
   const ctx = makeContext(body, model, 'anthropic', readMedia, options)
@@ -487,7 +576,7 @@ export async function transformAnthropicBody(body, readMedia, options = {}) {
         if (plan.additions.length > 0) {
           newContent = [{ type: 'text', text: plan.text }]
           for (const note of plan.notes) newContent.push({ type: 'text', text: note })
-          for (const a of plan.additions) newContent.push(nativePart(a.media, a.data, 'anthropic'))
+          for (const a of plan.additions) newContent.push(emitNativePart(ctx, a.media, a.data, 'anthropic', a.name))
           blocksChanged = true
           changed = true
           mediaCount += plan.additions.length
@@ -501,7 +590,7 @@ export async function transformAnthropicBody(body, readMedia, options = {}) {
           if (plan.additions.length > 0) {
             newContent.push(plan.text === block.text ? block : { ...block, text: plan.text })
             for (const note of plan.notes) newContent.push({ type: 'text', text: note })
-            for (const a of plan.additions) newContent.push(nativePart(a.media, a.data, 'anthropic'))
+            for (const a of plan.additions) newContent.push(emitNativePart(ctx, a.media, a.data, 'anthropic', a.name))
             blocksChanged = true
             changed = true
             mediaCount += plan.additions.length
@@ -518,8 +607,8 @@ export async function transformAnthropicBody(body, readMedia, options = {}) {
             : Array.isArray(block.content) ? block.content.filter(b => b?.type === 'text' && typeof b.text === 'string').map(b => b.text) : []
           const marker = markerFromTexts(texts)
           if (!marker) continue
-          const expectedKind = marker.kind === 'audio' ? 'audio' : 'video'
-          if (!modelAllowsKind(model, expectedKind, settings, 'anthropic')) continue
+          const expectedKind = markerKind(marker)
+          if (!modelAllowsKind(model, expectedKind, settings, 'anthropic', ctx.modalities, ctx.provider)) continue
           let local
           try { local = await readLocal(marker.path, ctx.cwd, limits) } catch { continue }
           if (!local?.media || !local?.data || local.media.kind !== expectedKind) continue
@@ -529,7 +618,7 @@ export async function transformAnthropicBody(body, readMedia, options = {}) {
           else if (Array.isArray(block.content)) block.content = block.content.map(b => b?.type === 'text' && typeof b.text === 'string' && b.text.includes(MEDIA_TOOL_TAG) ? { ...b, text: stripToolMarker(b.text) } : b)
           followUps.push({ role: 'user', content: [
             { type: 'text', text: nativeNote(local.media, fileNameOf(marker.name ?? marker.path)) },
-            nativePart(local.media, local.data, 'anthropic'),
+            emitNativePart(ctx, local.media, local.data, 'anthropic', fileNameOf(marker.name ?? marker.path)),
           ] })
           changed = true
           mediaCount += 1
@@ -551,7 +640,7 @@ export async function transformGoogleBody(body, readMedia, options = {}) {
   let changed = false
   let mediaCount = 0
   if (!Array.isArray(body?.contents)) return { changed, mediaCount }
-  const settings0 = options.settings?._videoSet ? options.settings : normalizeBridgeOptions(options.settings)
+  const settings0 = options.settings?._bridgeNormalized ? options.settings : normalizeBridgeOptions(options.settings)
   if (!settings0.enableBridge) return { changed, mediaCount }
   const model = String(options.model ?? body.model ?? '')
   if (!model) return { changed, mediaCount }
@@ -574,7 +663,7 @@ export async function transformGoogleBody(body, readMedia, options = {}) {
         if (plan.additions.length > 0) {
           newParts.push(plan.text === part.text ? part : { ...part, text: plan.text })
           for (const note of plan.notes) newParts.push({ text: note })
-          for (const a of plan.additions) newParts.push(nativePart(a.media, a.data, 'google'))
+          for (const a of plan.additions) newParts.push(emitNativePart(ctx, a.media, a.data, 'google', a.name))
           partsChanged = true
           changed = true
           mediaCount += plan.additions.length
@@ -591,8 +680,8 @@ export async function transformGoogleBody(body, readMedia, options = {}) {
         }
         const marker = markerFromTexts(texts)
         if (marker) {
-          const expectedKind = marker.kind === 'audio' ? 'audio' : 'video'
-          if (modelAllowsKind(model, expectedKind, settings, 'google')) {
+          const expectedKind = markerKind(marker)
+          if (modelAllowsKind(model, expectedKind, settings, 'google', ctx.modalities, ctx.provider)) {
             let local
             try { local = await readLocal(marker.path, ctx.cwd, limits) } catch {}
             if (local?.media && local?.data && local.media.kind === expectedKind && durationVerdict(local.data, local.media, settings).allowed && fits(local.data.byteLength)) {
@@ -600,7 +689,7 @@ export async function transformGoogleBody(body, readMedia, options = {}) {
               if (typeof fr.response === 'string') fr.response = stripToolMarker(fr.response)
               else if (fr.response && typeof fr.response === 'object') fr.response = Object.fromEntries(Object.entries(fr.response).map(([k, v]) => [k, typeof v === 'string' ? stripToolMarker(v) : v]))
               fr.parts = Array.isArray(fr.parts) ? fr.parts : []
-              fr.parts.push(nativePart(local.media, local.data, 'google'))
+              fr.parts.push(emitNativePart(ctx, local.media, local.data, 'google', fileNameOf(marker.name ?? marker.path)))
               partsChanged = true
               changed = true
               mediaCount += 1
@@ -620,7 +709,7 @@ export async function transformResponsesBody(body, readMedia, options = {}) {
   let changed = false
   let mediaCount = 0
   if (!Array.isArray(body?.input)) return { changed, mediaCount }
-  const settings0 = options.settings?._videoSet ? options.settings : normalizeBridgeOptions(options.settings)
+  const settings0 = options.settings?._bridgeNormalized ? options.settings : normalizeBridgeOptions(options.settings)
   if (!settings0.enableBridge) return { changed, mediaCount }
   const model = String(body.model ?? '')
   const ctx = makeContext(body, model, 'responses', readMedia, options)
@@ -640,7 +729,7 @@ export async function transformResponsesBody(body, readMedia, options = {}) {
         if (plan.additions.length > 0) {
           const newContent = [{ type: 'input_text', text: plan.text }]
           for (const note of plan.notes) newContent.push({ type: 'input_text', text: note })
-          for (const a of plan.additions) newContent.push(nativePart(a.media, a.data, 'responses'))
+          for (const a of plan.additions) newContent.push(emitNativePart(ctx, a.media, a.data, 'responses', a.name))
           item.content = newContent
           changed = true
           mediaCount += plan.additions.length
@@ -654,7 +743,7 @@ export async function transformResponsesBody(body, readMedia, options = {}) {
             if (plan.additions.length > 0) {
               newContent.push(plan.text === part.text ? part : { ...part, text: plan.text })
               for (const note of plan.notes) newContent.push({ type: 'input_text', text: note })
-              for (const a of plan.additions) newContent.push(nativePart(a.media, a.data, 'responses'))
+              for (const a of plan.additions) newContent.push(emitNativePart(ctx, a.media, a.data, 'responses', a.name))
               blocksChanged = true
               changed = true
               mediaCount += plan.additions.length
@@ -671,15 +760,15 @@ export async function transformResponsesBody(body, readMedia, options = {}) {
       const texts = typeof output === 'string' ? [output] : partsList ? partsList.filter(p => p?.type === 'input_text' && typeof p.text === 'string').map(p => p.text) : []
       const marker = markerFromTexts(texts)
       if (!marker) continue
-      if (partsList && partsList.some(p => p?.type === 'input_video' || p?.type === 'input_audio')) continue
-      const expectedKind = marker.kind === 'audio' ? 'audio' : 'video'
-      if (!modelAllowsKind(model, expectedKind, settings, 'responses')) continue
+      if (partsList && partsList.some(p => p?.type === 'input_video' || p?.type === 'input_audio' || p?.type === 'input_file')) continue
+      const expectedKind = markerKind(marker)
+      if (!modelAllowsKind(model, expectedKind, settings, 'responses', ctx.modalities, ctx.provider)) continue
       let local
       try { local = await readLocal(marker.path, ctx.cwd, limits) } catch { continue }
       if (!local?.media || !local?.data || local.media.kind !== expectedKind) continue
       if (!durationVerdict(local.data, local.media, settings).allowed || !fits(local.data.byteLength)) continue
       spend(local.data.byteLength)
-      const part = nativePart(local.media, local.data, 'responses')
+      const part = emitNativePart(ctx, local.media, local.data, 'responses', fileNameOf(marker.name ?? marker.path))
       if (typeof output === 'string') item.output = [{ type: 'input_text', text: stripToolMarker(output) }, part]
       else if (partsList) {
         const cleaned = partsList.map(p => p?.type === 'input_text' && typeof p.text === 'string' && p.text.includes(MEDIA_TOOL_TAG) ? { ...p, text: stripToolMarker(p.text) } : p)
@@ -701,10 +790,92 @@ async function readBodyString(input, init) {
   return undefined
 }
 
+// Only media-rejection statuses retry. Other 4xx responses (401/403/404/429, etc.) are
+// unrelated to media and must not trigger a second request. For 5xx error responses the
+// body decides, using signals such as invalid_request_error or "file too large". Error
+// bodies are tiny; successful responses are never read or cloned here.
+const MEDIA_REJECTION_STATUSES = new Set([400, 413, 415, 422])
+const MEDIA_ERROR_SIGNAL_RE = /invalid_request_error|invalid request|file[ _-]?too[ _-]?large|too large|payload too large|entity too large|request too large|unsupported (?:media|content|file)(?:[ _-]?type)?|unsupported (?:audio|video|file|media)(?:[ _-]?(?:format|type))?|media[ _-]?type[^"]{0,40}(?:not supported|unsupported|invalid)|(?:invalid|unsupported) (?:audio|video|media|file)(?:[ _-]?(?:format|type|data))?|file (?:type|format) (?:is )?(?:not supported|unsupported|invalid)|(?:file|media|audio|video)[a-z ]{0,30}(?:too large|exceeds?|size limit)|(?:exceeds?|exceeded) (?:the )?(?:maximum|max|size|limit)/i
+
+function responseSucceeded(response) {
+  if (!response) return false
+  if (typeof response.ok === 'boolean') return response.ok
+  return typeof response.status === 'number' && response.status >= 200 && response.status < 300
+}
+
+async function mediaRejectionReason(response) {
+  if (!response || typeof response.status !== 'number' || responseSucceeded(response)) return undefined
+  const status = response.status
+  if (status >= 400 && status < 500) return MEDIA_REJECTION_STATUSES.has(status) ? 'HTTP ' + status : undefined
+  if (status < 500) return undefined
+  // Only the clone is read: the original response (and its body) stays intact so it
+  // can be returned verbatim if the fallback also fails.
+  let text = ''
+  try { if (typeof response.clone === 'function') text = await response.clone().text() } catch {}
+  const match = text.match(MEDIA_ERROR_SIGNAL_RE)
+  return match ? 'HTTP ' + status + ' error signal ' + JSON.stringify(match[0].slice(0, 80)) : undefined
+}
+
+// Swap only the part objects our transform inserted for their ordinary-file counterparts
+// and rewrite those media's native notes to regular-file notes. Nothing else in the body
+// is touched: other media's notes, guidance and system text stay verbatim.
+function applyRegularFileParts(root, tracked) {
+  const replacements = new Map()
+  const noteReplacements = new Map()
+  const nativeParts = new Set()
+  for (const entry of tracked) {
+    if (entry?.part) nativeParts.add(entry.part)
+    if (!entry?.part || !entry.fallback || samePart(entry.part, entry.fallback)) continue
+    replacements.set(entry.part, entry.fallback)
+    if (typeof entry.note === 'string' && typeof entry.regularNote === 'string' && entry.note !== entry.regularNote) {
+      noteReplacements.set(entry.note, entry.regularNote)
+    }
+  }
+  if (replacements.size === 0) return 0
+  const rewriteNote = text => {
+    let next = text
+    for (const [from, to] of noteReplacements) {
+      if (next.includes(from)) next = next.split(from).join(to)
+    }
+    return next
+  }
+  let replaced = 0
+  const visit = value => {
+    if (typeof value === 'string') return rewriteNote(value)
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i++) {
+        const item = value[i]
+        if (replacements.has(item)) { value[i] = replacements.get(item); replaced += 1 }
+        else if (typeof item === 'string') value[i] = rewriteNote(item)
+        else if (item && typeof item === 'object' && !nativeParts.has(item)) visit(item)
+      }
+      return value
+    }
+    if (!value || typeof value !== 'object') return value
+    for (const key of Object.keys(value)) {
+      const child = value[key]
+      if (replacements.has(child)) { value[key] = replacements.get(child); replaced += 1 }
+      else if (typeof child === 'string') { const next = rewriteNote(child); if (next !== child) value[key] = next }
+      else if (child && typeof child === 'object' && !nativeParts.has(child)) visit(child)
+    }
+    return value
+  }
+  visit(root)
+  return replaced
+}
+
+function logRegularFileFallback(options, message) {
+  const line = 'dsh-multimodal-support: ' + message
+  try {
+    if (typeof options.logger?.warn === 'function') options.logger.warn(line)
+    else console.error(line)
+  } catch {}
+}
+
 export function createNativeMediaFetch(baseFetch, readMedia, options = {}) {
   return async function multimodalSupportFetch(input, init) {
     const rawSettings = typeof options.resolveSettings === 'function' ? options.resolveSettings() : options.settings
-    const settings = rawSettings?._videoSet ? rawSettings : normalizeBridgeOptions(rawSettings)
+    const settings = rawSettings?._bridgeNormalized ? rawSettings : normalizeBridgeOptions(rawSettings)
     if (!settings.enableBridge) return baseFetch(input, init)
     const url = input instanceof Request ? input.url : String(input)
     const method = String(init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
@@ -720,16 +891,24 @@ export function createNativeMediaFetch(baseFetch, readMedia, options = {}) {
     try { body = JSON.parse(rawBody) } catch { return baseFetch(input, init) }
     const model = protocol === 'google' ? googleModelFromUrl(url) : String(body?.model ?? '')
     if (!model) return baseFetch(input, init)
-    const allowed = protocol === 'anthropic'
-      ? isVideoModelAllowed(model, settings)
-      : (isVideoModelAllowed(model, settings) || isAudioModelAllowed(model, settings))
-    if (!allowed) return baseFetch(input, init)
+    let modalities
+    let provider
+    try {
+      modalities = typeof options.resolveModalities === 'function' ? options.resolveModalities() : options.modalities
+      provider = typeof options.resolveProvider === 'function' ? options.resolveProvider() : options.provider
+    } catch {}
+    const bridgeKinds = protocol === 'anthropic' ? ['video', 'pdf'] : ['audio', 'video', 'pdf']
+    if (!bridgeKinds.some(kind => modelAllowsKind(model, kind, settings, protocol, modalities, provider))) return baseFetch(input, init)
 
+    const tracked = []
     const transformOptions = {
       cwd: typeof options.resolveCwd === 'function' ? options.resolveCwd() : options.cwd,
       readLocalMedia: options.readLocalMedia,
       settings,
       model,
+      provider,
+      modalities,
+      onNativePart: entry => { tracked.push(entry) },
     }
     let result
     try {
@@ -745,10 +924,39 @@ export function createNativeMediaFetch(baseFetch, readMedia, options = {}) {
 
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
     headers.delete('content-length')
+    // Only what our transform actually inlined can trigger a fallback, and only when the
+    // protocol's ordinary-file form differs from the native part (PDF parts already are
+    // ordinary files; google has no second inline representation).
+    const fallbackable = tracked.filter(entry => entry?.part && entry?.fallback && !samePart(entry.part, entry.fallback))
     const serialized = JSON.stringify(body)
     options.logger?.info?.('dsh-multimodal-support: attached ' + result.mediaCount + ' native media part(s) for ' + model)
+    const send = payload => input instanceof Request
+      ? baseFetch(new Request(input, { ...init, body: payload, headers }))
+      : baseFetch(input, { ...init, body: payload, headers })
 
-    if (input instanceof Request) return baseFetch(new Request(input, { ...init, body: serialized, headers }))
-    return baseFetch(input, { ...init, body: serialized, headers })
+    const firstResponse = await send(serialized)
+    if (fallbackable.length === 0) return firstResponse
+
+    const reason = await mediaRejectionReason(firstResponse)
+    if (!reason) return firstResponse
+
+    logRegularFileFallback(options, 'upstream rejected native media input (' + reason + '); retrying once with ' + fallbackable.length + ' regular file part(s) for ' + model)
+    const replaced = applyRegularFileParts(body, tracked)
+    if (replaced === 0) return firstResponse
+
+    let fallbackResponse
+    try {
+      fallbackResponse = await send(JSON.stringify(body))
+    } catch (error) {
+      logRegularFileFallback(options, 'regular-file retry could not be sent (' + (error?.message || String(error)) + '); returning the original error')
+      return firstResponse
+    }
+    if (!responseSucceeded(fallbackResponse)) {
+      logRegularFileFallback(options, 'regular-file retry failed (HTTP ' + fallbackResponse?.status + '); returning the original error')
+      try { await fallbackResponse?.body?.cancel?.() } catch {}
+      return firstResponse
+    }
+    logRegularFileFallback(options, 'regular-file retry succeeded after ' + reason)
+    return fallbackResponse
   }
 }

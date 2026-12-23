@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import vm from 'node:vm'
+import { extractMediaPathCandidates, mediaKindForPath } from '../media.js'
 
 class StubFormModel {
   constructor(scope) { this.scope = scope }
@@ -12,157 +13,313 @@ class StubFormModel {
   dispose() {}
 }
 
-function makeHooks() {
-  let refs = []
-  let states = []
-  let effects = []
-  let index = 0
-  const React = {
-    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }),
-    useRef: init => { const k = index++; if (!(k in refs)) refs[k] = { current: init }; return refs[k] },
-    useState: init => {
-      const k = index++
-      if (!(k in states)) states[k] = init
-      const set = value => { states[k] = typeof value === 'function' ? value(states[k]) : value }
-      return [states[k], set]
-    },
-    useEffect: fn => { effects[index++] = fn },
-    useSyncExternalStore: (_sub, get) => get(),
-  }
-  return { React, reset() { index = 0; effects = [] }, states: () => states, effects: () => effects, refs: () => refs }
-}
-
 function walk(node, visit) {
   if (node === null || node === undefined || typeof node !== 'object') return
   visit(node)
   for (const child of node.children ?? []) walk(child, visit)
 }
 
-async function setup(fetchImpl) {
+function makeHooks() {
+  let refs = [], states = [], effects = [], index = 0
+  const React = {
+    Fragment: 'Fragment',
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity).filter(c => c !== null && c !== undefined) }),
+    useRef: init => { const k = index++; if (!(k in refs)) refs[k] = { current: init }; return refs[k] },
+    useState: init => { const k = index++; if (!(k in states)) states[k] = init; return [states[k], v => { states[k] = v }] },
+    useEffect: fn => { effects[index++] = fn },
+    useLayoutEffect: fn => { effects[index++] = fn },
+    useSyncExternalStore: (_sub, get) => get(),
+  }
+  return { React, reset() { index = 0; effects = [] }, effects: () => effects, refs: () => refs }
+}
+
+async function setup(docStub, extraSandbox = {}) {
   const code = await readFile(new URL('../client.js', import.meta.url), 'utf8')
   let loadedModule
-  const sandbox = { window: { __ModuleLoader__: { load(def) { loadedModule = def } } }, fetch: (...args) => fetchImpl(...args) }
+  const sandbox = { window: { __ModuleLoader__: { load(def) { loadedModule = def } } }, ...(docStub ? { document: docStub } : {}), ...extraSandbox }
   vm.runInNewContext(code, sandbox)
   const hooks = makeHooks()
   const primitiveStub = {
     SettingsFormModel: StubFormModel,
     SettingsForm: 'SettingsForm', SettingsValueField: 'SettingsValueField',
-    settingsTextField: field => ({ field, format: v => typeof v === 'string' ? v : '', parse: text => text.trim() === '' ? { kind: 'clear' } : { kind: 'set', value: text.trim() } }),
+    settingsTextField: field => ({ field }),
   }
   const mod = loadedModule.factory(id => id === 'react' ? hooks.React : primitiveStub)
   const slotsRegistered = []
   const ctx = {
     effect(fn) { const d = fn(); return typeof d === 'function' ? d : () => {} },
-    get(name) { return name === 'conversation' ? {} : undefined },
+    get() { return {} },
     locale: { register: () => () => {}, bind: () => key => key },
     slots: { inject: (_slot, fn) => fn(), register: (opts, Component) => { slotsRegistered.push({ opts, Component }); return () => {} } },
     configForms: { get: () => ({ subscribe: () => () => {} }), whileServed: (_ns, mount) => mount() },
   }
   mod.apply(ctx)
-  const slot = slotsRegistered.find(s => s.opts.name === 'conversation.input.left')
-  assert.ok(slot)
-  return { slot, hooks }
+  return { mod, slotsRegistered, hooks }
 }
 
-function makeProps({ drafts = [], added = [], releases = [] } = {}) {
+test('plugin media button, hidden picker input and custom createDrafts picker are fully removed', async () => {
+  const { slotsRegistered } = await setup()
+  assert.equal(slotsRegistered.some(s => s.opts.name === 'conversation.input.left'), false, 'no conversation.input.left entry')
+  const att = slotsRegistered.find(s => s.opts.name === 'conversation.input.attachments')
+  assert.ok(att, 'composer attachments slot registered')
+  let createDraftCalls = 0
+  const tree = att.Component({
+    attachments: [{ kind: 'file', id: 'f1', file: { name: 'clip.mp4', type: 'video/mp4', size: 10 } }],
+    uploads: {}, canAcceptDrop: true, onAddFiles() {}, onRemoveAttachment() {}, onRetryFile() {},
+    conversation: { createDrafts() { createDraftCalls++ } },
+  })
+  let pickerBtn = null, fileInput = null
+  walk(tree, n => {
+    if (n.props && n.props['data-mm-native-picker']) pickerBtn = n
+    if (n.type === 'input' && n.props && n.props.type === 'file') fileInput = n
+  })
+  assert.equal(pickerBtn, null)
+  assert.equal(fileInput, null, 'no hidden file input rendered by plugin')
+  assert.equal(createDraftCalls, 0)
+})
+
+function makeFileInput(initialAccept, initialDisabled = false) {
+  const attrs = new Map()
+  if (initialAccept !== undefined && initialAccept !== null) attrs.set('accept', initialAccept)
+  let disabledFlag = Boolean(initialDisabled)
+  if (disabledFlag) attrs.set('disabled', '')
+  const changeListeners = new Set()
   return {
-    translate: key => key,
-    conversation: {
-      createDrafts(sessionId, files, upload) { drafts.push({ sessionId, files, upload }); return files.map((f, i) => ({ id: 'draft-' + i, kind: 'file', file: f })) },
-      releaseDraftAttachments(list) { releases.push(list) },
-    },
-    sessionId: 'session-1',
-    inputActions: {
-      addAttachments(ids) { added.push(ids); return true },
-    },
-    useInput: selector => selector({ phase: 'plain', draft: '', attachmentIds: [] }),
-    useSession: selector => selector({ subagent: null, removed: false }),
-    useAccess: () => true,
+    value: '',
+    files: [],
+    get disabled() { return disabledFlag },
+    set disabled(v) { disabledFlag = Boolean(v); if (disabledFlag) attrs.set('disabled', ''); else attrs.delete('disabled') },
+    getAttribute: k => attrs.has(k) ? attrs.get(k) : null,
+    setAttribute(k, v) { attrs.set(k, String(v)); if (k === 'disabled') disabledFlag = true },
+    removeAttribute(k) { attrs.delete(k); if (k === 'disabled') disabledFlag = false },
+    addEventListener(t, fn) { if (t === 'change') changeListeners.add(fn) },
+    removeEventListener(t, fn) { if (t === 'change') changeListeners.delete(fn) },
+    fireChange(event) { for (const fn of Array.from(changeListeners)) fn(event) },
+    listenerCount() { return changeListeners.size },
   }
 }
 
-function findPickerInput(tree) {
-  let pickerInput
-  walk(tree, node => { if (node.type === 'input' && node.props['data-mm-native-picker'] === '1') pickerInput = node })
-  return pickerInput
-}
-
-function statusOf(vnode) {
-  let status = null
-  walk(vnode, node => { if (node.props?.role === 'status') status = node.children.join('') })
-  return status
-}
-
-test('composer media button and default picker upload through DSH native drafts (same upload path as images)', async () => {
-  let fetchCalls = 0
-  const { slot, hooks } = await setup(async () => { fetchCalls++; throw new Error('custom upload endpoint must not be used') })
-  const drafts = []; const added = []; const releases = []
-  const props = makeProps({ drafts, added, releases })
-  const file = { name: '流浪地球3.mp4', type: 'video/mp4', size: 88 * 1024 * 1024 }
-  hooks.reset()
-  let tree = slot.Component(props)
-  const pickerInput = findPickerInput(tree)
-  assert.ok(pickerInput)
-  assert.deepEqual(pickerInput.props.accept.split(',').slice(0, 7), ['.mp3', '.wav', '.m4a', '.aac', '.mp4', '.mov', '.avi'])
-  assert.equal(pickerInput.props.multiple, true)
-  pickerInput.props.onChange({ target: { files: [file], value: 'C:\\fakepath\\clip.mp4' } })
-  await new Promise(resolve => setImmediate(resolve))
-  assert.equal(fetchCalls, 0)
-  assert.equal(drafts.length, 1)
-  assert.equal(drafts[0].sessionId, 'session-1')
-  assert.equal(drafts[0].upload, true)
-  assert.equal(drafts[0].files.length, 1)
-  assert.equal(drafts[0].files[0], file)
-  assert.equal(JSON.stringify(added), '[[\"draft-0\"]]')
-  assert.equal(releases.length, 0)
-  hooks.reset()
-  tree = slot.Component(props)
-  assert.equal(statusOf(tree), 'ready')
-})
-
-test('composer picker rejects non-media extensions before touching native upload', async () => {
-  const { slot, hooks } = await setup(async () => { throw new Error('no fetch') })
-  const drafts = []; const added = []
-  const props = makeProps({ drafts, added })
-  hooks.reset()
-  let tree = slot.Component(props)
-  const pickerInput = findPickerInput(tree)
-  pickerInput.props.onChange({ target: { files: [{ name: 'notes.pdf', type: 'application/pdf' }], value: 'x' } })
-  await new Promise(resolve => setImmediate(resolve))
-  assert.equal(drafts.length, 0)
-  assert.equal(added.length, 0)
-  hooks.reset()
-  tree = slot.Component(props)
-  assert.equal(statusOf(tree), 'invalid')
-})
-
-test('default composer hidden file input accept list is widened with media types and restored on unmount', async () => {
-  const { slot, hooks } = await setup(async () => { throw new Error('no fetch') })
-  const props = makeProps()
-  hooks.reset()
-  slot.Component(props)
-  const effects = hooks.effects()
-  assert.equal(typeof effects[3], 'function')
-  const attrs = new Map([['accept', 'image/png,image/jpeg,image/webp,image/gif']])
-  const builtin = {
-    getAttribute: key => attrs.has(key) ? attrs.get(key) : null,
-    setAttribute: (key, value) => { attrs.set(key, value) },
-    removeAttribute: key => { attrs.delete(key) },
-  }
-  let selectorSeen = ''
-  const host = {
-    parentElement: null,
-    querySelectorAll(selector) { selectorSeen = selector; return [builtin] },
-  }
-  hooks.refs()[1].current = { parentElement: host }
-  const cleanup = effects[3]()
-  assert.match(selectorSeen, /input\[type="file"\]/)
-  assert.ok(cleanup && typeof cleanup === 'function')
-  const widened = attrs.get('accept').split(',')
-  for (const part of ['image/png', 'image/jpeg', 'image/webp', 'image/gif', '.mp3', '.wav', '.m4a', '.aac', '.mp4', '.mov', '.avi', 'audio/mpeg', 'video/mp4', 'video/quicktime', 'video/x-msvideo']) {
-    assert.ok(widened.includes(part), 'accept includes ' + part)
-  }
-  assert.equal(widened[0], 'image/png', 'original image types stay first')
+test('composer file input accept widened to */* (all files) and restored on cleanup, incl. nested installs', async () => {
+  const input = makeFileInput('image/png,image/jpeg,image/webp,image/gif')
+  const host = { parentElement: null, querySelectorAll: sel => sel === 'input[type="file"]' ? [input] : [] }
+  const rootEl = { parentElement: host }
+  const { mod } = await setup()
+  const cleanup = mod.mediaInternals.installComposerAcceptWidening(rootEl)
+  assert.equal(input.getAttribute('accept'), '*/*', 'accept set to */* for full file support')
+  const cleanup2 = mod.mediaInternals.installComposerAcceptWidening(rootEl)
+  cleanup2()
+  assert.equal(input.getAttribute('accept'), '*/*', 'nested cleanup keeps outer */* widened value')
   cleanup()
-  assert.equal(attrs.get('accept'), 'image/png,image/jpeg,image/webp,image/gif')
+  assert.equal(input.getAttribute('accept'), 'image/png,image/jpeg,image/webp,image/gif', 'cleanup restores original accept exactly')
 })
+
+test('accept widening falls back to document-level input lookup when no root element is attached yet', async () => {
+  const input = makeFileInput('image/png')
+  const docStub = { querySelector: sel => sel === 'input[type="file"]' ? input : null, addEventListener() {}, removeEventListener() {}, querySelectorAll: () => [input] }
+  const { mod } = await setup(docStub)
+  const cleanup = mod.mediaInternals.installComposerAcceptWidening(null)
+  assert.equal(input.getAttribute('accept'), '*/*')
+  cleanup()
+  assert.equal(input.getAttribute('accept'), 'image/png')
+})
+
+test('main and subagent inputs made consistent: accept-less disabled subagent input widened to */* and enabled; MutationObserver catches late inputs and React resets; cleanup disconnects/restores', async () => {
+  const mainInput = makeFileInput('image/png,image/jpeg')
+  const subInput = makeFileInput(undefined, true) // kernel non-continuable subagent: accept=undefined, disabled=true
+  const allInputs = [mainInput, subInput]
+  let moCb = null
+  const moInstances = []
+  class FakeMO {
+    constructor(cb) { moCb = cb; this.disconnected = false; this.opts = null; moInstances.push(this) }
+    observe(target, opts) { this.target = target; this.opts = opts }
+    disconnect() { this.disconnected = true }
+  }
+  const docStub = { body: { id: 'body' }, querySelectorAll: sel => sel === 'input[type="file"]' ? allInputs.slice() : [], querySelector: () => null, addEventListener() {}, removeEventListener() {} }
+  const { mod } = await setup(docStub, { MutationObserver: FakeMO, setInterval, clearInterval })
+  {
+    const cleanup = mod.mediaInternals.installComposerAcceptWidening(null)
+    assert.equal(mainInput.getAttribute('accept'), '*/*', 'main input accept */*')
+    assert.equal(subInput.getAttribute('accept'), '*/*', 'accept-less subagent input now has */*')
+    assert.equal(subInput.disabled, false, 'subagent input disabled cleared')
+    assert.equal(mainInput.getAttribute('accept'), subInput.getAttribute('accept'), 'main and subagent accept identical')
+
+    // Late-mounted steering input outside rootEl ancestor chain, seen via document + MutationObserver
+    const lateInput = makeFileInput('image/png', true)
+    allInputs.push(lateInput)
+    moCb([{ type: 'childList' }])
+    assert.equal(lateInput.getAttribute('accept'), '*/*', 'late-mounted input widened via MutationObserver')
+    assert.equal(lateInput.disabled, false)
+
+    // Kernel React re-render resets accept/disabled -> observer restores
+    subInput.setAttribute('accept', 'image/png')
+    subInput.setAttribute('disabled', '')
+    moCb([{ type: 'attributes', attributeName: 'accept' }])
+    assert.equal(subInput.getAttribute('accept'), '*/*', 'React accept reset re-applied to */*')
+    assert.equal(subInput.disabled, false, 'React disabled reset cleared again')
+    assert.equal(moInstances.length, 1, 'single MutationObserver per installer')
+
+    cleanup()
+    assert.equal(moInstances[0].disconnected, true, 'MutationObserver disconnected on cleanup')
+    assert.equal(mainInput.getAttribute('accept'), 'image/png,image/jpeg')
+    assert.equal(subInput.getAttribute('accept'), null, 'originally absent accept restored to absent')
+    assert.equal(subInput.disabled, true, 'originally disabled restored')
+    assert.equal(lateInput.getAttribute('accept'), 'image/png')
+    assert.equal(lateInput.disabled, true)
+  }
+})
+
+test('picked non-image/all files bridge straight into native draft flow (createDrafts + addAttachments) bypassing kernel image-only intake, with release rollback', async () => {
+  const input = makeFileInput('image/png,image/jpeg', true)
+  const docStub = { body: {}, querySelectorAll: () => [input], querySelector: () => null, addEventListener() {}, removeEventListener() {} }
+  const draftsMade = [], addedIds = [], released = []
+  const conv = {
+    createDrafts(sid, files, flag) { draftsMade.push({ sid, files, flag }); return files.map((f, i) => ({ id: 'd' + i + '-' + f.name })) },
+    releaseDraftAttachments(d) { released.push(d.length) },
+  }
+  let acceptAdds = true
+  const ia = { addAttachments(ids) { addedIds.push(ids); return acceptAdds } }
+  const { mod } = await setup(docStub)
+  const cleanup = mod.mediaInternals.installComposerAcceptWidening(null, { sessionId: 'sub-77', conversation: conv, inputActions: ia })
+  {
+    assert.equal(input.disabled, false)
+    const f1 = { name: 'clip.mp4', type: 'video/mp4' }, f2 = { name: 'data.xyz', type: 'application/octet-stream' }
+    let prevented = 0, stopped = 0
+    input.value = 'C:\\fakepath\\clip.mp4'
+    input.files = [f1, f2]
+    input.fireChange({ target: input, preventDefault() { prevented++ }, stopPropagation() { stopped++ }, stopImmediatePropagation() {} })
+    assert.equal(prevented, 1)
+    assert.ok(stopped >= 1, 'propagation stopped so kernel React onChange intakeFiles does not reject file')
+    assert.equal(input.value, '', 'input value reset so same file can be re-picked')
+    assert.equal(draftsMade.length, 1)
+    assert.equal(draftsMade[0].sid, 'sub-77')
+    assert.deepEqual(Array.from(draftsMade[0].files, f => f.name), ['clip.mp4', 'data.xyz'])
+    assert.deepEqual(Array.from(addedIds[0]), ['d0-clip.mp4', 'd1-data.xyz'])
+
+    // Failed addAttachments releases drafts
+    acceptAdds = false
+    input.fireChange({ target: input, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} })
+    assert.equal(released.length, 1)
+    assert.equal(input.listenerCount(), 1)
+    cleanup()
+    assert.equal(input.listenerCount(), 0, 'change listener removed on cleanup')
+  }
+})
+
+function makeDropDocument() {
+  const cap = new Map(), bub = new Map()
+  const push = (map, t, fn) => { if (!map.has(t)) map.set(t, []); map.get(t).push(fn) }
+  return {
+    querySelector: () => null,
+    addEventListener(t, fn, capture) { push(capture ? cap : bub, t, fn) },
+    removeEventListener(t, fn, capture) { const arr = (capture ? cap : bub).get(t) || []; const i = arr.indexOf(fn); if (i !== -1) arr.splice(i, 1) },
+    counts(t) { return { cap: (cap.get(t) || []).length, bub: (bub.get(t) || []).length } },
+    dispatchDrop(ev) {
+      ev.defaultPrevented = false
+      ev.preventDefault = () => { ev.defaultPrevented = true }
+      let stop = false, immStop = false
+      ev.stopPropagation = () => { stop = true }
+      ev.stopImmediatePropagation = () => { stop = true; immStop = true }
+      for (const fn of (cap.get('drop') || []).slice()) { if (immStop) break; fn(ev) }
+      if (!stop) for (const fn of (bub.get('drop') || []).slice()) { if (immStop) break; fn(ev) }
+      return ev
+    },
+  }
+}
+
+test('拖放视频完全绕开内核 drop：捕获监听先 stopPropagation，内核 bubble drop 收不到事件、拒收 toast 不弹，拖入文件直接出 draft', async () => {
+  const fakeDoc = makeDropDocument()
+  const kernelToasts = [], kernelGot = []
+  fakeDoc.addEventListener('drop', ev => { kernelGot.push(ev); kernelToasts.push('仅支持 PNG、JPG、WebP、GIF 格式的图片') }, false)
+  const { mod } = await setup(fakeDoc)
+  let addedCount = 0
+  const bridgeLocal = mod.mediaInternals.createComposerFileBridge({
+    sessionId: 'main-1', preferPathMention: false,
+    conversation: { createDrafts: (sid, files) => { globalThis.__dropDrafts = Array.from(files, f => f.name); return files.map((f, i) => ({ id: 'm' + i })) }, releaseDraftAttachments() {} },
+    inputActions: { addAttachments: ids => { addedCount++; return true } },
+  })
+  const clean = mod.mediaInternals.installMediaDropEvents(true, files => bridgeLocal(files), { current: 0 }, () => {}, undefined)
+  try {
+    assert.equal(fakeDoc.counts('drop').cap, 1, 'our drop listener installed on document capture phase')
+    assert.equal(fakeDoc.counts('drop').bub, 1, 'kernel listener sits in bubble phase')
+    const dt = { types: ['Files'], files: [{ name: 'drop.mp4', type: 'video/mp4' }], items: [] }
+    const ev = fakeDoc.dispatchDrop({ dataTransfer: dt, target: {} })
+    assert.equal(ev.defaultPrevented, true)
+    assert.equal(kernelGot.length, 0, 'kernel bubble drop listener never received event')
+    assert.equal(kernelToasts.length, 0, 'no image-only rejection toast appeared')
+    assert.deepEqual(Array.from(globalThis.__dropDrafts || []), ['drop.mp4'])
+    assert.equal(addedCount, 1)
+    delete globalThis.__dropDrafts
+  } finally { clean() }
+  assert.equal(fakeDoc.counts('drop').cap, 0, 'capture listener removed on cleanup')
+})
+
+test('子代理主路径=路径提及回退：选/拖文件不调用上传 createDrafts，插入 @"绝对路径" 文本可被 host autoScan 真实提取器识别，视觉卡回调携带本地 File', async () => {
+  const { mod } = await setup()
+  let draft = ''
+  const created = []
+  const visual = []
+  const bridge = mod.mediaInternals.createComposerFileBridge({
+    sessionId: 'sub-9', preferPathMention: true,
+    conversation: { createDrafts: (...a) => { created.push(a); return [{ id: 'x' }] } },
+    inputActions: { addAttachments: () => { throw new Error('no upload in subagent') }, setDraft: t => { draft = t } },
+    getDraft: () => draft,
+    onPathMentionAdded: (items) => { for (const it of items) visual.push(it) },
+  })
+  const files = [
+    { name: 'demo.mp4', type: 'video/mp4', path: 'C:/work/my clips/demo.mp4' },
+    { name: 'doc.pdf', type: 'application/pdf', path: '/home/u/docs/spec.pdf' },
+  ]
+  assert.equal(bridge(files), true)
+  assert.equal(created.length, 0, 'subagent path mention never calls upload createDrafts')
+  assert.equal(draft, '@"C:/work/my clips/demo.mp4" @"/home/u/docs/spec.pdf"')
+  // Real host autoScan path extractor recognizes every inserted mention and maps media kinds
+  const extracted = extractMediaPathCandidates(draft)
+  assert.deepEqual(Array.from(extracted), ['C:/work/my clips/demo.mp4', '/home/u/docs/spec.pdf'], 'host extractMediaPathCandidates extracts both paths verbatim (spaces included)')
+  assert.equal(mediaKindForPath(extracted[0])?.kind, 'video')
+  assert.equal(mediaKindForPath(extracted[1])?.kind, 'pdf')
+  assert.equal(visual.length, 2, 'visual card callback got both local File items')
+  assert.equal(visual[0].file.name, 'demo.mp4')
+})
+
+test('上传失败回退路径提及（addAttachments 失败或 createDrafts 抛错），主会话上传成功仍走原生 draft 且不插路径文本', async () => {
+  const { mod } = await setup()
+  // A) upload failure: createDrafts returns drafts, addAttachments returns false -> release + path mention
+  let draft = '前缀'
+  const released = []
+  const bridgeFail = mod.mediaInternals.createComposerFileBridge({
+    sessionId: 'sess-main', preferPathMention: false,
+    conversation: { createDrafts: () => [{ id: 'bad1' }], releaseDraftAttachments: d => released.push(d.length) },
+    inputActions: { addAttachments: () => false, setDraft: t => { draft = t } },
+    getDraft: () => draft,
+  })
+  assert.equal(bridgeFail([{ name: 'a.mp3', type: 'audio/mpeg', path: '/ws/a.mp3' }]), true)
+  assert.deepEqual(released, [1], 'failed draft released before fallback')
+  assert.equal(draft, '前缀 @"/ws/a.mp3"')
+  assert.deepEqual(Array.from(extractMediaPathCandidates(draft)), ['/ws/a.mp3'])
+
+  // B) createDrafts throws -> also falls back cleanly
+  let draft2 = ''
+  const bridgeThrow = mod.mediaInternals.createComposerFileBridge({
+    sessionId: 'sub-x', preferPathMention: true,
+    conversation: { createDrafts: () => { throw new Error('subagent/attachment-invalid') } },
+    inputActions: { addAttachments: () => true, setDraft: t => { draft2 = t } },
+    getDraft: () => draft2,
+  })
+  assert.equal(bridgeThrow([{ name: 'b.wav', path: 'D:/media/b.wav' }]), true)
+  assert.deepEqual(Array.from(extractMediaPathCandidates(draft2)), ['D:/media/b.wav'])
+
+  // C) main session upload works -> createDrafts + addAttachments succeeds, no path mention text
+  let mainDraft = ''
+  const puts = []
+  const bridgeMain = mod.mediaInternals.createComposerFileBridge({
+    sessionId: 'main-ok', preferPathMention: false,
+    conversation: { createDrafts: (sid, files, ui) => { puts.push({ sid, n: files.length, ui }); return [{ id: 'd0' }, { id: 'd1' }] } },
+    inputActions: { addAttachments: ids => { puts.push(Array.from(ids)); return true }, setDraft: t => { mainDraft = t } },
+    getDraft: () => mainDraft,
+  })
+  assert.equal(bridgeMain([{ name: 'm.mp4', type: 'video/mp4', path: '/ws/m.mp4' }]), true)
+  assert.equal(mainDraft, '', 'successful main upload inserts no path fallback text')
+  assert.equal(puts.length, 2)
+  assert.deepEqual(Array.from(puts[1]), ['d0', 'd1'])
+})
+

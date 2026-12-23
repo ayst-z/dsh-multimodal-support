@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "OpenCode session header",
-    "description": "Per-conversation x-opencode-session request header for OpenCode Go routes.",
+    "title": "Session request headers",
+    "description": "Rule-driven per-conversation request headers for any provider, host or wire protocol; ships with the OpenCode Go x-opencode-session default.",
     "detail": "docs/DETAIL.md"
   }
 }

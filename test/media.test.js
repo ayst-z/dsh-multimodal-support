@@ -4,14 +4,13 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
+import { isMediaKindAllowed } from '../options.js'
 import {
   MEDIA_TOOL_TAG,
   createNativeMediaFetch,
   createLocalMediaReader,
   createVerifiedMediaReader,
   extractMediaPathCandidates,
-  isAudioMediaModel,
-  isNativeMediaModel,
   isTargetChatUrl,
   transformChatBody,
 } from '../media.js'
@@ -39,11 +38,11 @@ async function makeStore() {
   return { root, audioPath, videoPath, readMedia: createVerifiedMediaReader(root) }
 }
 
-test('allowlists and HTTPS chat endpoints are narrow', () => {
-  assert.equal(isNativeMediaModel('glm-5.3-flash'), true)
-  assert.equal(isNativeMediaModel('k3-256k'), false)
-  assert.equal(isAudioMediaModel('mimo-v2.6-flash'), true)
-  assert.equal(isAudioMediaModel('glm-5.3-flash'), false)
+test('modality/override gating and HTTPS chat endpoints are narrow', () => {
+  assert.equal(isMediaKindAllowed({ model: 'glm-5.3-flash', kind: 'video', modalities: ['video'] }), true)
+  assert.equal(isMediaKindAllowed({ model: 'k3-256k', kind: 'video', modalities: ['text'] }), false)
+  assert.equal(isMediaKindAllowed({ model: 'mimo-v2.6-flash', kind: 'audio', settings: { modelOverrides: ['mimo-v2.6-flash: audio'] } }), true)
+  assert.equal(isMediaKindAllowed({ model: 'glm-5.3-flash', kind: 'audio' }), false)
   assert.equal(isTargetChatUrl(GO_CHAT), true)
   assert.equal(isTargetChatUrl(KIMI_CHAT), true)
   assert.equal(isTargetChatUrl('http://opencode.ai/chat/completions'), false)
@@ -54,9 +53,9 @@ test('verified handles attach audio on MiMo and video on video models only', asy
   const { audioPath, videoPath, readMedia } = await makeStore()
   const handles = fileHandle({ path: audioPath }) + '\n' + fileHandle({ name: 'clip.mp4', size: video.length, hash: sha256(video).slice(0, 8), path: videoPath })
   const omni = { model: 'mimo-v2.6-flash', messages: [{ role: 'user', content: [{ type: 'text', text: handles }] }] }
-  assert.deepEqual(await transformChatBody(omni, readMedia, { settings: UNCHECKED }), { changed: true, mediaCount: 2 })
+  assert.deepEqual(await transformChatBody(omni, readMedia, { settings: { ...UNCHECKED, modelOverrides: ['mimo-v2.6-flash: audio,video', 'glm-5.3-flash: video'] } }), { changed: true, mediaCount: 2 })
   const vidOnly = { model: 'glm-5.3-flash', messages: [{ role: 'user', content: [{ type: 'text', text: handles }] }] }
-  assert.deepEqual(await transformChatBody(vidOnly, readMedia, { settings: UNCHECKED }), { changed: true, mediaCount: 1 })
+  assert.deepEqual(await transformChatBody(vidOnly, readMedia, { settings: { ...UNCHECKED, modelOverrides: ['mimo-v2.6-flash: audio,video', 'glm-5.3-flash: video'] } }), { changed: true, mediaCount: 1 })
   assert.equal(vidOnly.messages[0].content.length, 2)
 })
 
@@ -74,7 +73,7 @@ test('tool markers enforce kind binding and model capability', async () => {
   await writeFile(vp, video); await writeFile(ap, audio)
   const readLocalMedia = createLocalMediaReader()
   const good = { model: 'k3.2-flash', messages: [{ role: 'tool', content: MEDIA_TOOL_TAG + ' ' + JSON.stringify({ kind: 'video', path: vp }) }] }
-  assert.equal((await transformChatBody(good, async () => { throw new Error('none') }, { readLocalMedia, cwd: dir, settings: UNCHECKED })).mediaCount, 1)
+  assert.equal((await transformChatBody(good, async () => { throw new Error('none') }, { readLocalMedia, cwd: dir, settings: { ...UNCHECKED, modelOverrides: ['k3.2-flash: video'] } })).mediaCount, 1)
   const badKind = { model: 'k3.2-flash', messages: [{ role: 'tool', content: MEDIA_TOOL_TAG + ' ' + JSON.stringify({ kind: 'video', path: ap }) }] }
   assert.equal((await transformChatBody(badKind, async () => { throw new Error('none') }, { readLocalMedia, cwd: dir, settings: UNCHECKED })).mediaCount, 0)
 })
@@ -84,7 +83,7 @@ test('fetch bridge converts target hosts, keeps auth, skips auxiliary purposes a
   await writeFile(join(dir, 'c.mp4'), makeTinyMp4())
   let received
   let purpose = undefined
-  const nativeFetch = createNativeMediaFetch(async (req) => { received = req; return new Response('{}') }, async () => { throw new Error('none') }, { readLocalMedia: createLocalMediaReader(), resolveCwd: () => dir, resolvePurpose: () => purpose, settings: { maxVideoDurationSeconds: 10 } })
+  const nativeFetch = createNativeMediaFetch(async (req) => { received = req; return new Response('{}') }, async () => { throw new Error('none') }, { readLocalMedia: createLocalMediaReader(), resolveCwd: () => dir, resolvePurpose: () => purpose, settings: { maxVideoDurationSeconds: 10, modelOverrides: ['glm-5.3-flash: video'] } })
   const payload = JSON.stringify({ model: 'glm-5.3-flash', stream: true, messages: [{ role: 'user', content: [{ type: 'text', text: 'see @c.mp4' }] }] })
   await nativeFetch(new Request(KIMI_CHAT, { method: 'POST', body: payload, headers: { authorization: 'Bearer x' } }))
   assert.equal(received.headers.get('authorization'), 'Bearer x')

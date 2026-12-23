@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DSH Multimodal Support",
-    "description": "Native video/audio input for OpenCode Go and Kimi Code with live bridge, size and duration settings.",
+    "description": "Native video/audio/PDF input bridging for DeepSeek Harness, with live bridge, size and duration settings, rule-driven per-session request headers, native-style media cards and tool-row previews, plus image/audio/video generation and editing (media generation subsystem).",
     "detail": "docs/DETAIL.md"
   }
 }

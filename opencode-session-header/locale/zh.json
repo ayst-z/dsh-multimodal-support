@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "OpenCode 会话请求头",
-    "description": "为 OpenCode Go 路由注入每会话稳定的 x-opencode-session 请求头。",
+    "title": "会话请求头",
+    "description": "按供应商、主机与协议规则为任意路由注入每会话稳定的请求头；内置 OpenCode Go x-opencode-session 默认规则。",
     "detail": "docs/DETAIL.md"
   }
 }
