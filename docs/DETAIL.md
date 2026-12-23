@@ -4,7 +4,7 @@
 
 ## 组件（默认都开启）
 
-- `dsh-multimodal`（模块 `dsh-multimodal-support`）：音视频桥接、`load_media` / `view_video` / `listen_audio` 工具与输入框原生优先接入。
+- `dsh-multimodal`（模块 `dsh-multimodal-support`）：音视频桥接、与 `read_image` 同风格的 `read_video` / `read_audio` 工具（另有通用 `load_media` 与兼容别名 `view_video` / `listen_audio`）、输入框音视频走 DSH 原生上传。
 - `dsh-opencode-session-header`（模块 `dsh-multimodal-support/opencode-session-header`）：OpenCode Go 路由的每会话 `x-opencode-session` 头。
 
 ## 支持范围
@@ -13,8 +13,8 @@
 - 音频（4 个内置模型 id）：`mimo-v2.6-flash`、`mimo-v2.6-pro`、`mimo-v2.6-pro-ultraspeed`、`gemini-4-argon`。
 - PDF 不桥接：pi-ai 不序列化 PDF 内容块，本插件只承载音视频字节；模型设置里的 `pdf` 输入框不勾选。
 - 默认 `targetHosts`：`opencode.ai`、`api.kimi.com`、`api.xiaomimimo.com`、`api.minimax.cn`。
-- 输入框默认优先原生：默认文件选择器追加音视频扩展名；插件按钮与默认选择器把所选文件发到同源 `/api/dsh-multimodal/media`，按当前会话路由/模型校验后暂存到 `<DSH_HOME>/dsh-multimodal-uploads/` 并插入 `@"<路径>"` 引用，发送时由桥转为原生媒体块；当前模型/路由不支持时回退普通文件附件。
-- `load_media` 是模型侧统一接口：按扩展名自动识别视频/音频并校验路由/模型能力与大小、时长限制；`view_video`、`listen_audio` 保留为按类型区分的快捷别名。
+- 输入框音视频使用 DSH 原生上传：默认文件选择器追加音视频扩展名；插件媒体按钮与默认选择器都调用与图片一致的 `conversation.createDrafts` → DSH `fileUpload`，由 DSH 原生附件栏显示待发送卡片；发送时若当前路由/模型/类型支持则由请求桥把上传的附件句柄转为原生媒体块，否则保持普通文件。
+- `read_video`、`read_audio` 对齐内置 `read_image`：单一 `file_path` 参数、`<path>/<type>/<content>` 回执、按路由声明的模态能力与本插件名单双重校验，并受大小、时长限制；`load_media` 按扩展名通用识别，`view_video`、`listen_audio` 为兼容别名。
 
 ## 设置入口
 

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "多模态桥接 (multimodal)",
-    "description": "跨 OpenAI Chat/Responses、Anthropic Messages、Google generateContent 的原生音视频桥接、统一的 load_media 工具、view_video / listen_audio 快捷别名及输入框原生优先接入。",
+    "description": "跨 OpenAI Chat/Responses、Anthropic Messages、Google generateContent 的原生音视频桥接、对齐 read_image 的 read_video / read_audio 工具、load_media、兼容别名 view_video / listen_audio，以及输入框音视频走 DSH 原生上传。",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -15,6 +15,7 @@ class StubFormModel {
 function makeHooks() {
   let refs = []
   let states = []
+  let effects = []
   let index = 0
   const React = {
     createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }),
@@ -25,10 +26,10 @@ function makeHooks() {
       const set = value => { states[k] = typeof value === 'function' ? value(states[k]) : value }
       return [states[k], set]
     },
-    useEffect: () => { index++ },
+    useEffect: fn => { effects[index++] = fn },
     useSyncExternalStore: (_sub, get) => get(),
   }
-  return { React, reset() { index = 0 }, states: () => states }
+  return { React, reset() { index = 0; effects = [] }, states: () => states, effects: () => effects, refs: () => refs }
 }
 
 function walk(node, visit) {
@@ -63,25 +64,27 @@ async function setup(fetchImpl) {
   return { slot, hooks }
 }
 
-function makeProps({ slot, inputs = {}, inserts = [], drafts = [], added = [], released = 0 }) {
-  const fileInputs = []
-  const props = {
+function makeProps({ drafts = [], added = [], releases = [] } = {}) {
+  return {
     translate: key => key,
     conversation: {
       createDrafts(sessionId, files, upload) { drafts.push({ sessionId, files, upload }); return files.map((f, i) => ({ id: 'draft-' + i, kind: 'file', file: f })) },
-      releaseDraftAttachments() {},
+      releaseDraftAttachments(list) { releases.push(list) },
     },
     sessionId: 'session-1',
     inputActions: {
-      captureInsertion: () => ({ start: 0, end: 0, draftRev: 1 }),
-      insertText(text, span) { inserts.push({ text, span }); return inputs.insertReturns !== false },
       addAttachments(ids) { added.push(ids); return true },
     },
     useInput: selector => selector({ phase: 'plain', draft: '', attachmentIds: [] }),
     useSession: selector => selector({ subagent: null, removed: false }),
     useAccess: () => true,
   }
-  return props
+}
+
+function findPickerInput(tree) {
+  let pickerInput
+  walk(tree, node => { if (node.type === 'input' && node.props['data-mm-native-picker'] === '1') pickerInput = node })
+  return pickerInput
 }
 
 function statusOf(vnode) {
@@ -90,106 +93,76 @@ function statusOf(vnode) {
   return status
 }
 
-async function flush() { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)) }
-
-test('composer picker stages supported media through the host intake and inserts a native path mention', async () => {
-  const calls = []
-  const path = 'C:\\Temp\\mm-uploads\\abc\\clip.mp4'
-  const { slot, hooks } = await setup(async (url, init) => {
-    calls.push({ url, init })
-    return { ok: true, status: 200, json: async () => ({ ok: true, path, kind: 'video' }) }
-  })
-  const inserts = []; const drafts = []; const added = []
-  const props = makeProps({ slot, inserts, drafts, added })
-  const file = { name: 'clip.mp4', type: 'video/mp4', size: 10 }
+test('composer media button and default picker upload through DSH native drafts (same upload path as images)', async () => {
+  let fetchCalls = 0
+  const { slot, hooks } = await setup(async () => { fetchCalls++; throw new Error('custom upload endpoint must not be used') })
+  const drafts = []; const added = []; const releases = []
+  const props = makeProps({ drafts, added, releases })
+  const file = { name: '流浪地球3.mp4', type: 'video/mp4', size: 88 * 1024 * 1024 }
   hooks.reset()
   let tree = slot.Component(props)
-  let pickerInput
-  walk(tree, node => { if (node.type === 'input' && node.props['data-mm-native-picker'] === '1') pickerInput = node })
+  const pickerInput = findPickerInput(tree)
   assert.ok(pickerInput)
+  assert.deepEqual(pickerInput.props.accept.split(',').slice(0, 7), ['.mp3', '.wav', '.m4a', '.aac', '.mp4', '.mov', '.avi'])
+  assert.equal(pickerInput.props.multiple, true)
   pickerInput.props.onChange({ target: { files: [file], value: 'C:\\fakepath\\clip.mp4' } })
-  await flush()
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0].url, '/api/dsh-multimodal/media')
-  assert.equal(calls[0].init.method, 'POST')
-  assert.equal(calls[0].init.credentials, 'same-origin')
-  assert.equal(calls[0].init.headers['x-dsh-session-id'], 'session-1')
-  assert.equal(calls[0].init.headers['x-dsh-media-name'], 'clip.mp4')
-  assert.equal(calls[0].init.body, file)
-  assert.equal(drafts.length, 0)
-  assert.equal(inserts.length, 1)
-  assert.equal(inserts[0].text, '@"' + path + '" ')
-  assert.deepEqual(inserts[0].span, { start: 0, end: 0, draftRev: 1 })
-  hooks.reset()
-  tree = slot.Component(props)
-  assert.equal(statusOf(tree), 'nativeReady')
-})
-
-test('composer picker keeps DSH file drafts for models the host reports as unsupported', async () => {
-  const calls = []
-  const { slot, hooks } = await setup(async (url, init) => {
-    calls.push({ url, init })
-    return { ok: false, status: 422, json: async () => ({ ok: false, code: 'unsupported' }) }
-  })
-  const inserts = []; const drafts = []; const added = []
-  const props = makeProps({ slot, inserts, drafts, added })
-  const file = { name: 'clip.mp4', type: 'video/mp4', size: 10 }
-  hooks.reset()
-  let tree = slot.Component(props)
-  let pickerInput
-  walk(tree, node => { if (node.type === 'input' && node.props['data-mm-native-picker'] === '1') pickerInput = node })
-  pickerInput.props.onChange({ target: { files: [file], value: 'x' } })
-  await flush()
-  assert.equal(calls.length, 1)
-  assert.equal(inserts.length, 0)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(fetchCalls, 0)
   assert.equal(drafts.length, 1)
   assert.equal(drafts[0].sessionId, 'session-1')
+  assert.equal(drafts[0].upload, true)
   assert.equal(drafts[0].files.length, 1)
   assert.equal(drafts[0].files[0], file)
-  assert.equal(drafts[0].upload, true)
   assert.equal(JSON.stringify(added), '[[\"draft-0\"]]')
+  assert.equal(releases.length, 0)
   hooks.reset()
   tree = slot.Component(props)
   assert.equal(statusOf(tree), 'ready')
 })
 
-test('composer picker reports size/duration refusals without creating drafts or mentions', async () => {
-  for (const code of ['too-large', 'duration', 'bad-type']) {
-    const { slot, hooks } = await setup(async () => ({ ok: false, status: code === 'too-large' ? 413 : 422, json: async () => ({ ok: false, code }) }))
-    const inserts = []; const drafts = []; const added = []
-    const props = makeProps({ slot, inserts, drafts, added })
-    hooks.reset()
-    let tree = slot.Component(props)
-    let pickerInput
-    walk(tree, node => { if (node.type === 'input' && node.props['data-mm-native-picker'] === '1') pickerInput = node })
-    pickerInput.props.onChange({ target: { files: [{ name: 'clip.mp4', type: 'video/mp4' }], value: 'x' } })
-    await flush()
-    assert.equal(inserts.length, 0, code)
-    assert.equal(drafts.length, 0, code)
-    assert.equal(added.length, 0, code)
-    hooks.reset()
-    tree = slot.Component(props)
-    assert.equal(statusOf(tree), code === 'too-large' ? 'tooLarge' : code === 'bad-type' ? 'badType' : code)
-  }
-})
-
-test('composer picker falls back to a file draft when the mention cannot be inserted', async () => {
-  const { slot, hooks } = await setup(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, path: 'C:\\temp\\clip.mp4' }) }))
-  const inserts = []; const drafts = []; const added = []
-  const props = makeProps({ slot, inputs: { insertReturns: false }, inserts, drafts, added })
-  const file = { name: 'clip.mp4', type: 'video/mp4' }
+test('composer picker rejects non-media extensions before touching native upload', async () => {
+  const { slot, hooks } = await setup(async () => { throw new Error('no fetch') })
+  const drafts = []; const added = []
+  const props = makeProps({ drafts, added })
   hooks.reset()
   let tree = slot.Component(props)
-  let pickerInput
-  walk(tree, node => { if (node.type === 'input' && node.props['data-mm-native-picker'] === '1') pickerInput = node })
-  pickerInput.props.onChange({ target: { files: [file], value: 'x' } })
-  await flush()
-  assert.equal(inserts.length, 3)
-  assert.equal(drafts.length, 1)
-  assert.equal(drafts[0].files.length, 1)
-  assert.equal(drafts[0].files[0], file)
-  assert.equal(JSON.stringify(added), '[[\"draft-0\"]]')
+  const pickerInput = findPickerInput(tree)
+  pickerInput.props.onChange({ target: { files: [{ name: 'notes.pdf', type: 'application/pdf' }], value: 'x' } })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(drafts.length, 0)
+  assert.equal(added.length, 0)
   hooks.reset()
   tree = slot.Component(props)
-  assert.equal(statusOf(tree), 'ready')
+  assert.equal(statusOf(tree), 'invalid')
+})
+
+test('default composer hidden file input accept list is widened with media types and restored on unmount', async () => {
+  const { slot, hooks } = await setup(async () => { throw new Error('no fetch') })
+  const props = makeProps()
+  hooks.reset()
+  slot.Component(props)
+  const effects = hooks.effects()
+  assert.equal(typeof effects[3], 'function')
+  const attrs = new Map([['accept', 'image/png,image/jpeg,image/webp,image/gif']])
+  const builtin = {
+    getAttribute: key => attrs.has(key) ? attrs.get(key) : null,
+    setAttribute: (key, value) => { attrs.set(key, value) },
+    removeAttribute: key => { attrs.delete(key) },
+  }
+  let selectorSeen = ''
+  const host = {
+    parentElement: null,
+    querySelectorAll(selector) { selectorSeen = selector; return [builtin] },
+  }
+  hooks.refs()[1].current = { parentElement: host }
+  const cleanup = effects[3]()
+  assert.match(selectorSeen, /input\[type="file"\]/)
+  assert.ok(cleanup && typeof cleanup === 'function')
+  const widened = attrs.get('accept').split(',')
+  for (const part of ['image/png', 'image/jpeg', 'image/webp', 'image/gif', '.mp3', '.wav', '.m4a', '.aac', '.mp4', '.mov', '.avi', 'audio/mpeg', 'video/mp4', 'video/quicktime', 'video/x-msvideo']) {
+    assert.ok(widened.includes(part), 'accept includes ' + part)
+  }
+  assert.equal(widened[0], 'image/png', 'original image types stay first')
+  cleanup()
+  assert.equal(attrs.get('accept'), 'image/png,image/jpeg,image/webp,image/gif')
 })

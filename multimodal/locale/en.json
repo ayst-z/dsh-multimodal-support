@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Multimodal bridge",
-    "description": "Native video/audio bridge across OpenAI Chat/Responses, Anthropic Messages, and Google generateContent endpoints, with a unified load_media tool, view_video/listen_audio shortcuts, and native-first composer intake.",
+    "description": "Native video/audio bridge across OpenAI Chat/Responses, Anthropic Messages, and Google generateContent endpoints, with read_video/read_audio tools mirroring read_image, load_media, legacy view_video/listen_audio aliases, and composer audio/video through DSH native upload.",
     "detail": "docs/DETAIL.md"
   }
 }

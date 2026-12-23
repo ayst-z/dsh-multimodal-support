@@ -366,6 +366,11 @@ function markerFromTexts(texts) {
   return undefined
 }
 
+function stripToolMarker(text) {
+  if (typeof text !== 'string' || !text.includes(MEDIA_TOOL_TAG)) return text
+  return text.replace(TOOL_MARKER_RE, '').replace(/[ \t]+\n/g, '\n').replace(/\n+$/, '').trimEnd()
+}
+
 function makeContext(body, model, protocol, readMedia, options) {
   const settings = options.settings?._videoSet ? options.settings : normalizeBridgeOptions(options.settings)
   const readLocal = options.readLocalMedia
@@ -437,9 +442,12 @@ export async function transformChatBody(body, readMedia, options = {}) {
       if (!durationVerdict(local.data, local.media, settings).allowed || !fits(local.data.byteLength)) continue
       spend(local.data.byteLength)
       const part = nativePart(local.media, local.data, 'chat')
-      if (typeof message.content === 'string') message.content = [{ type: 'text', text: message.content }, part]
-      else if (Array.isArray(message.content)) message.content.push(part)
-      else continue
+      if (typeof message.content === 'string') message.content = [{ type: 'text', text: stripToolMarker(message.content) }, part]
+      else if (Array.isArray(message.content)) {
+        const cleaned = message.content.map(p => p?.type === 'text' && typeof p.text === 'string' && p.text.includes(MEDIA_TOOL_TAG) ? { ...p, text: stripToolMarker(p.text) } : p)
+        cleaned.push(part)
+        message.content = cleaned
+      } else continue
       changed = true
       mediaCount += 1
     }
@@ -517,6 +525,8 @@ export async function transformAnthropicBody(body, readMedia, options = {}) {
           if (!local?.media || !local?.data || local.media.kind !== expectedKind) continue
           if (!durationVerdict(local.data, local.media, settings).allowed || !fits(local.data.byteLength)) continue
           spend(local.data.byteLength)
+          if (typeof block.content === 'string') block.content = stripToolMarker(block.content)
+          else if (Array.isArray(block.content)) block.content = block.content.map(b => b?.type === 'text' && typeof b.text === 'string' && b.text.includes(MEDIA_TOOL_TAG) ? { ...b, text: stripToolMarker(b.text) } : b)
           followUps.push({ role: 'user', content: [
             { type: 'text', text: nativeNote(local.media, fileNameOf(marker.name ?? marker.path)) },
             nativePart(local.media, local.data, 'anthropic'),
@@ -587,6 +597,8 @@ export async function transformGoogleBody(body, readMedia, options = {}) {
             try { local = await readLocal(marker.path, ctx.cwd, limits) } catch {}
             if (local?.media && local?.data && local.media.kind === expectedKind && durationVerdict(local.data, local.media, settings).allowed && fits(local.data.byteLength)) {
               spend(local.data.byteLength)
+              if (typeof fr.response === 'string') fr.response = stripToolMarker(fr.response)
+              else if (fr.response && typeof fr.response === 'object') fr.response = Object.fromEntries(Object.entries(fr.response).map(([k, v]) => [k, typeof v === 'string' ? stripToolMarker(v) : v]))
               fr.parts = Array.isArray(fr.parts) ? fr.parts : []
               fr.parts.push(nativePart(local.media, local.data, 'google'))
               partsChanged = true
@@ -668,9 +680,12 @@ export async function transformResponsesBody(body, readMedia, options = {}) {
       if (!durationVerdict(local.data, local.media, settings).allowed || !fits(local.data.byteLength)) continue
       spend(local.data.byteLength)
       const part = nativePart(local.media, local.data, 'responses')
-      if (typeof output === 'string') item.output = [{ type: 'input_text', text: output }, part]
-      else if (partsList) partsList.push(part)
-      else continue
+      if (typeof output === 'string') item.output = [{ type: 'input_text', text: stripToolMarker(output) }, part]
+      else if (partsList) {
+        const cleaned = partsList.map(p => p?.type === 'input_text' && typeof p.text === 'string' && p.text.includes(MEDIA_TOOL_TAG) ? { ...p, text: stripToolMarker(p.text) } : p)
+        cleaned.push(part)
+        item.output = cleaned
+      } else continue
       changed = true
       mediaCount += 1
     }
