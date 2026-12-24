@@ -158,6 +158,19 @@ my-relay/gpt-6-luna: pdf
 
 当模型未声明某模态时，媒体工具会**拒绝调用并提示补救方法**：到 DSH 模型设置中声明该输入模态，或在 `modelOverrides` 中加入形如 `<模型>: <类型>` 的条目；因 `disabledModels` 被排除的模型会得到「listed in disabledModels」的单独说明。
 
+### 桥接插件自带的输入类型勾选面板
+
+桥接插件不需要修改 DSH 内核或 `app.asar` 就能显示输入类型选项：
+
+- **位置**：原生「设置 → 模型」页底部（官方 `settings.models.footer` 槽位，id `dsh-multimodal-input-types`，order `10`，由插件 `client.js` 渲染）。插件详情的桥接设置页仍保留高级的逐行 `modelOverrides` 编辑框，并提示可到模型页底部直接勾选。
+- **数据来源**：插件宿主组件挂载一个本机私有、需鉴权的只读路由 `GET /api/dsh-multimodal-support/bridge/models`（`host/bridge-models.js`），通过 DSH 公开的 `llm.listProviders()` / `llm.listModels(provider)` 读取模型 ID、显示名与 `inputModalities`（缺失时回退 `llm.resolveModelInfo`），只返回白名单模态 `text/image/audio/video/pdf`，不含密钥。
+- **五个复选框**：每个模型一行，显示 **文本 / 图片 / 音频 / 视频 / PDF**。
+  - 文本、图片只读反映 DSH 模型设置当前声明；原生已声明的类型会勾选并禁用（由上方模型选项管理）。
+  - 音频、视频、PDF 为可勾选的桥接能力：勾选即通过 `modelOverrides` 为该模型追加对应模态（勾选状态 = DSH 已声明 ∨ 覆盖命中）。取消勾选只移除插件覆盖；如果该类型是 DSH 原生声明的，仍保持勾选且禁用。
+  - 被 `disabledModels` 排除的模型显示「已被 disabledModels 排除」徽标并禁用其复选框。
+- **写回 `modelOverrides`**：勾选/取消直接编辑插件桥接配置的草稿；面板底部出现「放弃 / 保存设置」操作条（保存即对 `dsh-multimodal` 组件配置生效）。为支持逐模型取消，原先不带 provider 的裸条目（如 `mimo-v2.6-flash: video,audio`）会在首次切换某行时展开为各当前已知 provider 的 `provider/model: kinds` 条目（兄弟模型行保持原有勾选状态）；其它无关的 `modelOverrides` 条目保持原样。若草稿中存在无效/重复条目，复选框禁用并提示先到桥接设置修正。
+- **回退**：例如 `GET /api/dsh-multimodal-support/bridge/models` 失败或 DSH 未返回模型时，面板显示加载/错误/空状态与「重试/刷新」按钮，不影响原生模型设置或桥接运行。
+
 ## 内置协议与格式支持
 
 - 桥接按请求 URL 自动分派协议：`/chat/completions` → OpenAI Chat Completions；`/responses` → OpenAI Responses；`/messages` → Anthropic Messages；`/models/<id>:generateContent` 与 `:streamGenerateContent` → Google generateContent。OpenCode Go 的 Responses / Messages / Google 路由只要 base URL 以这些路径结尾同样适用。
@@ -230,7 +243,7 @@ my-relay/gpt-6-luna: pdf
 桥接与会话头属于组件配置，生成配置在独立的「生成」设置页。现有全部入口：
 
 1. **设置弹窗左侧栏「生成」设置组**（`settings.section`，id `dsh-multimodal-generation`，order `30`，排在原生「模型」之后，自带「生成」分组图标）：
-   - 页顶有「← 模型设置」返回原生模型页；原生「模型」设置页底部（`settings.models.footer`）有「媒体生成模型 →」入口。
+   - 页顶有「← 模型设置」返回原生模型页；原生「模型」设置页底部（`settings.models.footer`）有桥接插件渲染的「输入类型（多模态桥接）」勾选面板（见上文）与「媒体生成模型 →」入口。
    - 页内顶部为「**模型 | 设置**」双选项卡（默认「模型」），下方有「图像 / 音频 / 视频」类型分段。详见[交互界面](#交互界面定稿-v3已实现)。
 2. **插件页组合包详情表单**：「插件」→「已安装」→ 点击组合包卡片，在说明文字下方、组件列表上方（`plugins.bundle.config` 槽位）显示双标签表单：「桥接设置 (dsh-multimodal)」与「OpenCode 会话头设置」。
 3. **各组件行的「配置」按钮**（`plugins.row.config` 槽位）：
@@ -1204,7 +1217,7 @@ npm pack --dry-run
 npm pack
 ```
 
-- **测试规模与实测结果**：当前全量测试为 **325 项**，`node --test` 实测 **pass 325 / fail 0** 通过（退出码 0）。构成：2.0.0 基线 305 项 + 自带技能测试 3 项（共 308）+ 本次增量新增 `gen-batch` 10 项、`confirmations-route` 1 项、`client-confirm-card` 5 项，以及 `gen-approval` 由 9 项扩到 10 项（+1），合计 325。测试全部在临时目录运行，使用源码中硬编码的假凭据与 mock `fetch` / 假 jobs 注册表，不访问真实外部服务也不读真实凭据文件。
+- **测试规模与实测结果**：当前全量测试为 **333 项**，`node --test` 实测 **pass 333 / fail 0** 通过（退出码 0）。构成：2.0.0 基线 305 项 + 自带技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件输入类型面板新增 `bridge-models` 4 项、`client-bridge-input-types` 4 项，合计 333。测试全部在临时目录运行，使用源码中硬编码的假凭据与 mock `fetch` / 假 jobs 注册表，不访问真实外部服务也不读真实凭据文件。
 - **2.1.0 新增/重点测试文件**：基础批 `test/gen-approval.test.js`（现 **10 项**）、`test/gen-background.test.js`、`test/gen-mimo-tts.test.js`、`test/gen-invocation-skill.test.js`（3 项，验证新简明技能常量与释放）、`test/pricing-meter.test.js`、`test/pricing-routes.test.js`、`test/balance-polling.test.js`、`test/client-confirm-settings.test.js`、`test/client-pricing.test.js`、`test/client-balance.test.js`；本轮增量新增 **`test/gen-batch.test.js`（10 项**：6 工具无 preferences 返回 `needs_questions` 及 question id 序列/`sizeTable` 值/TTS instructions 文案与握手无副作用，`preferences` 放行单任务，image 3 个 `tasks` 并发共 1 个 `jobId` 落 3 文件记 3 条同 `jobId` usage 与多条 Markdown 渲染，混合成败部分成功 `completed` 与全失败 `failed`，`image_edit`/`audio_generate`/`video_generate` tasks，整批预检失败不建 job 不调上游与 无数量上限（`tasks` 10 个与 `output_count` 9 均接受）、任务项 `output_count` 被忽略且不多报用量、空 `tasks` / `output_count: 0` 拒绝，`output_count: 3` 无两步确认码展开，以及无 jobs 同步回退批量对象与 `render` 多块/`presentationMeta` 为 `null`）、**`test/confirmations-route.test.js`（1 项**：`/confirmations` 前缀路由 `auth: "required"`，owner 200 读到 `confirmation` 且序列化不含 `apiKey`、未知 id 404、POST 405、非 owner 401/403）、**`test/client-confirm-card.test.js`（5 项**：`conversation.composer` 槽位 `priority: -20` 与 `select` 只接管 `confirm-generation*` + approval intent；一级摘要/费用/超时/chips ≤5/任务列表与二三级折叠；琥珀警示、超时 0、`preferences.skipped` 无 chips 与英文文案；`matched.answer` 载荷、提交中禁用、失败恢复可点与 Enter/Esc；详情 404 或网络失败回退 `question.detail` 且按钮可用）。更新适配的测试还包括 `test/gen-host-tools.test.js`、`test/gen-background.test.js`、`test/pricing-meter.test.js`、`test/gen-host-v2.test.js`、`test/gen-integration.test.js`、`test/gen-prompts.test.js`（`sizeRuleText` 新提示断言）。测试目录现有 **40 个** `*.test.js` 文件（基线 37 个 + 新增 3 个；`docs/DETAIL.md` 有全量清单）。
 - **打包发布检查（与「小图片不随包附带」相关）**：
   - `package.json` 的 `files` 数组采用白名单制（不含 `"."` 或通配根目录），npm 默认也不会把未列入白名单的 `.github/`、`test/` 打进包（`.gitignore` 仅忽略 `node_modules/`、`*.log`、`*.tgz` 等）。

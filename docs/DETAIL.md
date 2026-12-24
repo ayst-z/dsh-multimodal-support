@@ -75,6 +75,7 @@
 | `host/output-auth.js` | 输出数量授权（`createOutputAuthorization`、`outputParameters` 三个参数 JSON Schema、`outputLimitDescription` 文案、批量确认码与重试槽位状态机） |
 | `host/routes.js` | `/api/dsh-multimodal-support/*` 全部本地路由注册（`config`、`files`、`balance`、`pricing`、`usage`、`pdfjs`）与释放，创建并销毁余额轮询器 |
 | `host/http-util.js` | `sendJson`、`assertLocalRequest`、`registerPrivateRoute`（owner/连接准入与 fail-closed）、`readBody`（8 MiB 上限）、`createPreviewSigner`（HMAC 签发/校验）、`rangeOf`（HTTP Range 解析） |
+| `host/bridge-models.js` | 桥接组件私有路由 `GET /api/dsh-multimodal-support/bridge/models`：`normalizeDeclaredModalities`、`collectBridgeModels`（经公开 `llm.listProviders()` / `llm.listModels()` 读取模型与声明的输入模态，缺失时回退 `llm.resolveModelInfo`）、`registerBridgeModelRoutes`（本机请求校验与只读返回；插件处理器不直接调用 fetch，内部仅查询 DSH `llm` 服务，适配器缓存/发现行为同原生模型设置页） |
 | `host/pricing.js` | `PRICE_UNITS`、`createPricingStore`（`pricing.json`/`usage.json` 读写、`estimate` 预估、`recordUsage` 记账、`usageSummary` 汇总） |
 | `host/balance.js` | `BALANCE_ADAPTERS`、`createBalancePoller`（余额查询、TTL 缓存、定时刷新、并发去重、超时中止与白名单快照）、`formatBalanceMoney` |
 | `host/pdfjs-static.js` | `/pdfjs` 前缀只读静态资源路由与 `isAllowedPdfjsAsset` 白名单校验 |
@@ -146,6 +147,16 @@
 - 冒号右侧按 `,` 切分并 trim，得到的列表必须非空且每项都在 `{ video, audio, pdf }` 内；`new Set(kinds).size !== kinds.length`（同一行重复模态，如 `video,video`）拒绝。
 - 目标唯一性：`key = target.toLowerCase()` 记入 `seen` Set，重复（忽略大小写）拒绝保存，报错 `duplicate model target "<target>"`。正因如此，同一目标不能写两行不同模态——不同模态的并集由「裸模型目标 + 带 provider 目标」等不同目标命中产生。
 - `disabledModels` schema 为 `z.array(z.string()).default([]).volatile()`，判定时不区分大小写匹配 `model` 或 `provider/model`，同时阻断桥接与工具（工具抛 `Model <id> is listed in disabledModels...`）。
+
+### 3.2.1 桥接插件自带的输入类型勾选面板
+
+为满足「输入类型界面由桥接插件提供、不改 DSH 内核」的要求，插件客户端在原生「设置 → 模型」页底部渲染自己的输入类型面板：
+
+- **宿主路由（`host/bridge-models.js`）**：`multimodal.js` 的 `apply` 通过可选 `ctx.inject(['webServer'], ...)` 调用 `registerBridgeModelRoutes(target, { getLlm })`；路由为 `kind: "exact"`、`path: "/api/dsh-multimodal-support/bridge/models"`、`auth: "required"`，经 `registerPrivateRoute` 注册；仅接受 `GET`（其余 405），`assertLocalRequest` 用读模式校验。`collectBridgeModels(llm)` 调用 `llm.listProviders()` 后并发 `llm.listModels(providerId)`；某供应商抛错只记 `warnings` 并跳过，不使整表失败。模型行 `{ provider, providerName, id, name, declared }`，`declared` 由 `normalizeDeclaredModalities` 过滤为 `text/image/audio/video/pdf` 的唯一集合；若 `listModels` 条目无非数组 `inputModalities` 则回退 `llm.resolveModelInfo(provider, id)`。响应 `{ ok: true, models, unavailable }`，不含凭据、baseURL 或 headers。
+- **客户端注册**：`client.js` 的 `apply` 在 `settings.models.footer` 槽位追加 `id: "dsh-multimodal-input-types"`、`order: 10`、`locale: MM_NS` 的登记（现有生成入口链接 `order: 20` 仍保留在它之后注册，互不影响）；`inject: () => ({ store: mmModel.store, actions: mmModel.actions })`，组件 `BridgeInputTypesPanel` 用 `React.useSyncExternalStore` 订阅同一桥接配置表单 store。项目 `client.js` 还导出 `bridgeInternals`（`parseBridgeOverridesDraft`、`bridgeOverrideKindsFor`、`modelOverridesWithToggle`、`bridgeModelDisabled`、`groupBridgeModels`、`BridgeInputTypesPanel` 等）供单测。
+- **渲染**：每模型一行 5 个原生 `Checkbox`（来自 `@deepseek-ai/dsh-client-ui-primitives/client`，标签 文本/图片/音频/视频/PDF，7 套语言文案在 `MM_ZH/MM_EN` 的 `bridgeInputKind*` 等键）；按 `providerName` 分组并显示模型名与 id。文本/图片只读显示 `declared`；音频/视频/PDF 勾选状态 = `declared.has(kind)` ∨ `bridgeOverrideKindsFor(entries, provider, id).has(kind)`。原生声明或 `disabledModels` 命中（大小写不敏感，支持 `id` 或 `provider/id`，逗号/换行分隔）时 checkbox 禁用；后者行内显示「已被 disabledModels 排除」徽标。
+- **草稿写回**：`parseBridgeOverridesDraft` 镜像 `validModelOverrideLine`，任意行无效/目标重复时 `valid=false`，面板显示错误提示并禁用所有 checkbox。`modelOverridesWithToggle(text, models, provider, modelId, kind, checked)` 先按当前模型目录算出同一模型 id 的所有已知 provider 行的覆盖集合；切换某行时只改该行，然后把命中的裸目标条目与已知 provider 专属条目替换为规范化的 `provider/model: kinds` 列表（保留兄弟行原有覆盖；无命中的其它条目保持原样行，新增行追加在末尾），kinds 固定按 `video,audio,pdf` 顺序输出；草稿无效或非媒体类型返回 `null`。勾选调用 `actions.edit('modelOverrides', nextText)`，保存仍走原有 `SettingsFormModel` 的 PUT `/config` 流程；`state.dirty` 时显示「放弃 / 保存设置」操作条（`actions.discard/save`）。
+- **错误状态**：请求在途显示「正在加载模型列表…」；失败显示错误消息与「重试」；返回空数组显示空状态；右上角「刷新」递增本地 state 重新请求。这些路径都不影响宿主桥接与原生模型设置。
 
 ### 3.3 协议分派、内容块与标记剥离
 
@@ -518,6 +529,7 @@ else { q = perTaskQty(args); quantity = q === null ? null : q * countOf(args) }
 | `GET /pricing` | `exact`（`/pricing`） | `false` | 无 | `{ ok: true, prices: Array.isArray(prices) ? prices : [], units: await resolvePriceUnits() }`（`resolvePriceUnits` 动态 `import("./pricing.js")` 取 `PRICE_UNITS`，失败用内置同结构默认表并缓存结果） | 非 GET/PUT → 405；`pricing` store 缺失时 GET 容错 `prices: []`；本地校验或内部异常按其 `status` 处理（4xx 错误文案脱敏，5xx 记 `pricing route error` 返回 500 `"Pricing request failed."`） |
 | `PUT /pricing` | `exact`（`/pricing`） | `true` | `{ prices: [...] }` | `{ ok: true, prices: nextPrices }`（规范化去重后的数组） | `!pricing 或 typeof pricing.writePrices !== "function"` → **503** `"Pricing store unavailable."`（在 try 内直接返回，不走 catch）；`!body  或  !Array.isArray(body.prices)` → **400** `Invalid prices payload.`；`writePrices` 抛错单独 `try/catch` 返回 **400** `{ ok: false, error: String(err?.message  或  "Invalid prices.") }`（保证无堆栈）；非 GET/PUT → 405 |
 | `GET /usage` | `exact`（`/usage`） | `false` | 无 | `{ ok: true, summary: 非空 summary 或 EMPTY_USAGE_SUMMARY }`，其中 `summary = 有 usageSummary 则 await pricing.usageSummary() 否则取 EMPTY_USAGE_SUMMARY` | 非 GET → 405；异常按 4xx/500 同上处理（记 `usage route error`）；`pricing` store 缺失时返回 200 + `EMPTY_USAGE_SUMMARY`（`Object.freeze` 常量：`{ currency: "CNY", today: {cost:0,count:0}, month: {...}, total: {...}, byModel: Object.freeze([]) }`，各子对象也冻结） |
+| `GET /bridge/models` | `exact`（`/bridge/models`，`host/bridge-models.js` 由**桥接组件** `dsh-multimodal` 注册，而非生成组件） | `false` | 无 | `{ ok: true, models: [{ provider, providerName, id, name, declared }], unavailable }`（`declared ⊆ text/image/audio/video/pdf`；无模型/无 llm 服务时 `models: []` 且 `unavailable: true`） | 非 GET → **405**；内部异常 → 500；鉴权失败按 `registerPrivateRoute` 401/403/503 |
 | `GET` 或 `HEAD /pdfjs/<asset>` | `prefix`（`/api/dsh-multimodal-support/pdfjs`，常量 `PDFJS_BASE_PATH`） | 不调用 | 路径后缀去掉前缀 `/pdfjs/` 后作为相对路径（先尝试 decode） | 200/206 或对应静态流（`pdfjs-static.js` 内实现）带 MIME（`.mjs` → `text/javascript; charset=utf-8`、`.wasm` → `application/wasm`、`.bcmap` 等 → `application/octet-stream`）、`Cache-Control: private, max-age=86400, immutable`、`X-Content-Type-Options: nosniff` | 非 GET/HEAD → 405（`Allow: GET, HEAD`，空体 `res.end()`）；不含 `/pdfjs/` 前缀或 `isAllowedPdfjsAsset` 不通过或 `realpath` 越界 → 404 `Not found.`；文件读取失败 → 404 |
 
 ### 9.3 预览签名令牌（`createPreviewSigner`）细节
@@ -688,7 +700,7 @@ await fetch("/api/dsh-multimodal-support/config", {
 ### 13.1 运行方式与实测结果
 
 - 运行命令：`npm test` 或直接 `node --test`（`package.json` 的 `scripts` 只有 `{"test": "node --test"}`）。无 `preinstall` / `install` / `postinstall` / `prepare` 脚本，无 `dependencies`，唯一 `devDependencies` 是 `@deepseek-ai/schemastery`（用于验证 `Config` schema 序列化与设置表单转换）。
-- **本次文档编写时实测（增量合并后）**：在本工作区执行完整 `node --test`，退出码 **0**，汇总 `tests 325`、`pass 325`、`fail 0`、`cancelled 0`、`skipped 0`、`todo 0`。即原 2.0.0 基线 305 项 + 技能测试 3 项 + 新增 `gen-batch` 10 项、`confirmations-route` 1 项、`client-confirm-card` 5 项、`gen-approval` 新增 1 项（共 325 项）。
+- **本次文档编写时实测（增量合并后）**：在本工作区执行完整 `node --test`，退出码 **0**，汇总 `tests 333`、`pass 333`、`fail 0`、`cancelled 0`、`skipped 0`、`todo 0`。构成：2.0.0 基线 305 项 + 技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件输入类型面板：`bridge-models.test.js` 4 项与 `client-bridge-input-types.test.js` 4 项（共 333 项）。
 - **测试隔离原则**：网络全部用注入的 stub `fetch` 或假 jobs/凭据服务 mock；文件写入一律在 `os.tmpdir()` 下用 `mkdtemp` 创建的临时目录（用 `t` 或测试结束清理）；测试里硬编码的密钥（如 `test-mimo-secret-key`、`sk-leak-canary-...`）是用于验证脱敏断言的假金丝雀字符串，不读取开发者真实 `.credentials.yaml`，也不向真实外网发请求。
 
 ### 13.2 全部 37 个测试文件清单

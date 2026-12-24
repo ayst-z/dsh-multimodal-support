@@ -21,7 +21,7 @@ Version **2.1.0** is **backward compatible with 2.0.0**: it adds tools metadata,
 - **Account balance polling.** A host balance poller (5-minute TTL and 5-minute timer cadence, 10-second timeout, concurrent request deduplication, clean disposal) queries official balance endpoints for Moonshot/Kimi, DeepSeek, and MiniMax, and exposes only whitelisted snapshot fields through a private local route. The **Account balances** card refreshes every 60 s and on demand. Xiaomi MiMo TTS and OpenCode Go have no public balance API and are explained in the card footnote.
 - **Bundled runtime skill `media-generation` (concise application-flow version).** Static bundled skill on optional `skills` service (disposed on teardown), now a compact rules-only guide (**2,005 characters / 3,878 UTF-8 bytes, 31 lines, 5 H2 sections**): 8 tools, 8 ordered steps (settings → handshake → ask_user_question → preferences re-call → multi-level card Allow → background job → rejection options card → application rules), multi-task `tasks`/`output_count` summary, free-model rule, and pointers to docs (`docs/README.zh.md`「媒体生成子系统」and `docs/DETAIL.md` — plus this README) for detailed parameters. Hosts without a skill service are unaffected.
 - **Native Settings UI reorganized into Models / Settings tabs.** **Settings → Generation** now opens with **Models** and **Settings** tabs. Models has kind segments (Image / Audio / Video), a Current model row card, native-style `rowCard` provider cards with credential dots and in-place editors, expandable single-model settings rows, and **+ Add provider**. Settings has six cards in fixed order: **Prompt**, **Generation behavior**, **Confirmation**, **Account balances**, **Price list**, and **Usage & cost**.
-- **Expanded local routes and test suite.** Private routes now also include `GET …/confirmations/<id>` (structured confirmation payload for the custom card) alongside `GET/PUT …/pricing`, `GET …/usage`, and `GET …/balance?refresh=1`. Full `node --test` passes **325 tests, 0 failures** (verified locally).
+- **Expanded local routes and test suite.** Private routes now also include `GET …/confirmations/<id>` (structured confirmation payload for the custom card) alongside `GET/PUT …/pricing`, `GET …/usage`, and `GET …/balance?refresh=1`. Also includes the bridge plugin's private `GET …/bridge/models` catalog route rendered into the native Models footer. Full `node --test` passes **333 tests, 0 failures** (verified locally).
 
 ## What it does
 - Converts referenced local video, audio, and PDF media into **protocol-native** content parts at the request boundary for OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and Google generateContent routes (see [Protocol and format matrix](#protocol-and-format-matrix)).
@@ -123,6 +123,19 @@ my-relay/gpt-6-luna: pdf
 - **Rejected on save:** empty entries, malformed targets (bad slash count, empty target/provider/model, embedded spaces or separators), unknown modalities, duplicate modalities in one entry, and **duplicate targets** (case-insensitive). At runtime, invalid entries in a stored list are ignored.
 - `disabledModels` (model ids or `provider/model`, case-insensitive) **always wins** over both declared modalities and overrides, blocking both request bridging and the media read tools.
 - Refusal messages tell the model how to fix a non-admitted model: declare the modality in DSH model settings or add `<model>: <kind>` to `modelOverrides`; models excluded via `disabledModels` get a distinct exclusion message.
+
+#### Input-type checkboxes rendered by the bridge plugin
+
+No DSH kernel or `app.asar` modification is needed for the input-type UI:
+
+- **Where:** the bottom of the native **Settings → Models** page (official `settings.models.footer` slot, id `dsh-multimodal-input-types`, order `10`, rendered by plugin `client.js`). The bridge settings card keeps the advanced line-based `modelOverrides` editor and points users to the checkboxes.
+- **Data source:** the bridge host mounts a private, authenticated, read-only route `GET /api/dsh-multimodal-support/bridge/models` (`host/bridge-models.js`). It reads model ids, display names and `inputModalities` through DSH's public `llm.listProviders()` / `llm.listModels(provider)` (falling back to `llm.resolveModelInfo`), and returns only the allowlisted modalities `text/image/audio/video/pdf` — never credentials.
+- **Five checkboxes per model:** **Text / Image / Audio / Video / PDF**.
+  - Text and image are read-only and mirror the current DSH model declarations; a natively declared type is checked and disabled (manage it in the model options above).
+  - Audio, video and PDF are editable bridge grants: ticking writes a matching `modelOverrides` entry for that model (checked = declared by DSH OR covered by an override). Unticking only removes the plugin override; a natively declared type stays checked and disabled.
+  - Models excluded by `disabledModels` show an "Excluded by disabledModels" badge and all their checkboxes are disabled.
+- **Write-back to `modelOverrides`:** ticking edits the bridge config draft; an action bar with **Discard / Save settings** appears in the panel and saves the `dsh-multimodal` component config. To make per-model unticking possible, a bare entry such as `mimo-v2.6-flash: video,audio` is expanded on the first toggle into `provider/model: kinds` entries for every currently known provider advertising that model id (sibling rows keep their checked state); unrelated `modelOverrides` entries are preserved. Invalid/duplicate draft entries disable the checkboxes with a hint to fix them in bridge settings.
+- **Fallbacks:** if the route fails or returns no models, the panel shows loading/error/empty states with a Refresh/Retry button; native model settings and bridging keep working.
 
 ### Protocol and format matrix
 Bridge dispatch is automatic from the request URL (including OpenCode Go Responses/Messages/Google routes whose base URL ends with these suffixes):
@@ -906,7 +919,7 @@ All UI ships in `client.js` and is rendered in native DSH style. The client take
 - Main-session typed/pasted local media paths auto-convert to real attachment cards; subagent files become `@"path"` mentions with local visual cards labelled **Inlined with the message on send** (see [Subagent sessions](#subagent-sessions)).
 
 ### Settings page: Models and Settings tabs
-Entry: **Settings dialog → Generation** sidebar section (label `Generation` / `生成`, placed below native **Models**, with its own icon). Native **Models** settings page bottom has **Media generation models →** (`媒体生成模型 →`) which opens it; the Generation page top-left has **← Model settings** (`← 模型设置`) to go back.
+Entry: **Settings dialog → Generation** sidebar section (label `Generation` / `生成`, placed below native **Models**, with its own icon). Native **Models** settings page bottom (`settings.models.footer`) contains the bridge plugin's **Input types (multimodal bridge)** checkbox panel (see the bridge section) and **Media generation models →** (`媒体生成模型 →`), which opens the Generation page; the Generation page top-left has **← Model settings** (`← 模型设置`) to go back.
 
 At the top of the page (under title **Media generation** and intro text) are two tabs, **Models** (`模型`, `data-gen-tab="models"`, default on open) and **Settings** (`设置`, `data-gen-tab="settings"`). Both tabs have a kind segmented control **Image | Audio | Video** (`图像` | `音频` | `视频`). Saves through the shared generation config store show a success or failure toast and refresh local state.
 
@@ -1130,7 +1143,7 @@ npm test      # runs: node --test
 node --test
 ~~~
 
-- **Current suite (2.1.0): 325 tests passing, 0 failures** via `node --test` (verified locally: `tests 325`, `pass 325`, `fail 0`). Count arithmetic: 308 prior + 10 tests in `gen-batch.test.js` + 1 in `confirmations-route.test.js` + 5 in `client-confirm-card.test.js` + 1 added test in `gen-approval.test.js` (9 → 10). Updated suites include `gen-invocation-skill` (3), `gen-host-tools`, `gen-background` (7, now testing `output_count` batch without `batch_confirmation`), `pricing-meter` (8), `gen-host-v2`, and `gen-integration`.
+- **Current suite (2.1.0): 325 tests passing, 0 failures** via `node --test` (verified locally: `tests 333`, `pass 333`, `fail 0`). Count arithmetic: 308 prior + 10 tests in `gen-batch.test.js` + 1 in `confirmations-route.test.js` + 5 in `client-confirm-card.test.js` + 1 added test in `gen-approval.test.js` (9 → 10) + 4 in `bridge-models.test.js` + 4 in `client-bridge-input-types.test.js`. Updated suites include `gen-invocation-skill` (3), `gen-host-tools`, `gen-background` (7, now testing `output_count` batch without `batch_confirmation`), `pricing-meter` (8), `gen-host-v2`, and `gen-integration`.
 - All tests use **stubbed network/fetch** and **fake credentials** only (no real API keys, no external network calls) and write temporary files into OS temp directories (cleaned up on teardown); no personal recordings or media are committed.
 
 New 2.1.0 test files and what they verify:

@@ -10,6 +10,7 @@ import {
 } from './media.js'
 import { normalizeBridgeOptions, maxBytesFor, durationVerdict, isMediaKindAllowed, isModelDisabled } from './options.js'
 import { MultimodalConfig } from './config.js'
+import { registerBridgeModelRoutes } from './host/bridge-models.js'
 
 export const Config = MultimodalConfig
 export const inject = ['attachments', 'tools']
@@ -128,6 +129,17 @@ export function apply(ctx, rawConfig = {}) {
   const readLocalMedia = createLocalMediaReader()
   const directories = createWorkingDirectoryBridge(ctx)
   ctx.on('llm/stream', (options, next) => directories.wrap(options, next))
+  try {
+    const mountModelRoutes = target => {
+      const dispose = registerBridgeModelRoutes(target, { getLlm: () => { try { return typeof target.get === 'function' ? target.get('llm') : undefined } catch { return undefined } } })
+      return typeof dispose === 'function' ? dispose : (() => {})
+    }
+    if (typeof ctx.inject === 'function') {
+      ctx.inject(['webServer'], target => mountModelRoutes(target))
+    } else if (ctx.webServer) {
+      ctx.effect(() => mountModelRoutes(ctx), 'dsh-multimodal-support: bridge model routes')
+    }
+  } catch {}
   ctx.effect(() => mountFetchBridge(baseFetch => createNativeMediaFetch(baseFetch, readAttachment, {
     logger: ctx.logger,
     readLocalMedia,
