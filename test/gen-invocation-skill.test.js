@@ -64,13 +64,13 @@ test('registers the bundled media-generation runtime skill and releases it on di
   for (const tool of ['image_generate', 'image_edit', 'audio_generate', 'audio_edit', 'video_generate', 'video_edit']) {
     assert.ok(skill.description.includes(tool) || skill.content.includes(tool), 'skill mentions ' + tool)
   }
-  for (const phrase of ['调用规则', 'needs_questions', 'rules.questions', 'preferences', 'ask_user_question', 'tasks', 'output_count', '多级确认卡', '允许执行', 'job_kill', 'mimo-tts', 'mimo-v2.5-tts-voiceclone', 'mimo-v2.5-tts-voicedesign', '免确认', 'README.zh.md', 'docs/DETAIL.md']) {
+  for (const phrase of ['申请生成流程', 'needs_questions', 'rules.questions', 'preferences', 'ask_user_question', 'tasks', 'output_count', '多级确认卡', '允许执行', 'job_kill', 'mimo-tts', 'mimo-v2.5-tts-voiceclone', 'mimo-v2.5-tts-voicedesign', '免确认', 'docs/README.zh.md', 'docs/DETAIL.md', '每次工具调用都是一次独立申请', '用量只记实际成功生成的任务']) {
     assert.ok(skill.content.includes(phrase), 'skill content covers: ' + phrase)
   }
   assert.ok(skill.content.length < 4500, 'skill stays a concise invocation-rules guide: ' + skill.content.length)
   assert.ok(skill.content.split('\n').length < 60, 'skill stays short')
   assert.ok(!skill.content.includes('## 5. 各工具参数详解'), 'detailed usage lives in the docs, not the skill')
-  for (const heading of ['## 工具（8 个）', '## 调用规则（按顺序）', '## 多张图片与多任务同时提交', '## 免费模型', '## 详细用法在哪里']) {
+  for (const heading of ['## 工具（8 个）', '## 申请生成流程（按顺序）', '## 多张图片与多任务同时提交', '## 免费模型', '## 详细用法在哪里']) {
     assert.ok(skill.content.includes(heading), 'skill section present: ' + heading)
   }
   assert.ok(!skill.content.includes('vocallback'), 'model id typo guard')

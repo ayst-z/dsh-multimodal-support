@@ -1,9 +1,9 @@
 export const MAX_OUTPUT_RETRIES = 3
 
-export const outputLimitDescription = 'Optional output_count (1-8, default 1) generates multiple deliverables concurrently in one background job; or pass tasks (1-8 independent task objects) to submit several tasks together. output_index and batch_confirmation are deprecated and ignored.'
+export const outputLimitDescription = 'Optional output_count (any positive integer, default 1) generates multiple deliverables concurrently in one background job; or pass tasks (an array of independent task objects, any length >= 1) to submit several tasks together. output_index and batch_confirmation are deprecated and ignored.'
 
 export const outputParameters = {
-  output_count: { type: 'integer', minimum: 1, maximum: 8, description: 'Optional number of concurrent copies to generate (1-8, default 1). Ignored when tasks is provided.' },
+  output_count: { type: 'integer', minimum: 1, description: 'Optional number of concurrent copies to generate (any positive integer, default 1; no upper limit). Ignored when tasks is provided.' },
   output_index: { type: 'integer', minimum: 1, description: 'Deprecated and ignored (kept only for compatibility with older calls).' },
   batch_confirmation: { type: 'string', description: 'Deprecated and ignored; batch confirmation is no longer required.' },
 }

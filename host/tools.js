@@ -399,27 +399,32 @@ function shortErrorText(error, max = 300) {
   return ((status ? 'HTTP ' + status + '：' : '') + raw).slice(0, max)
 }
 
-const MAX_BATCH_TASKS = 8
 const tasksParameter = {
-  type: 'array', minItems: 1, maxItems: MAX_BATCH_TASKS,
+  type: 'array', minItems: 1,
   items: { type: 'object', additionalProperties: true },
-  description: '一次提交多个独立生成任务（1-8 个），每项接受该工具的单任务字段（prompt/size/quality/params/negative_prompt/images/audios/videos/image_mode/options/model/inspect_result 等）；提供 tasks 时忽略 output_count/output_index/batch_confirmation；所有任务并发执行，返回一个 jobId。',
+  description: '一次提交多个独立生成任务（数量不限，至少 1 个），每项接受该工具的单任务字段（prompt/size/quality/params/negative_prompt/images/audios/videos/image_mode/options/model/inspect_result 等）；提供 tasks 时忽略 output_count/output_index/batch_confirmation；所有任务并发执行，返回一个 jobId。',
 }
 
 /** Returns null for single-task execution, or an array of per-task arg objects for batch execution. */
 function normalizeBatchArgs(args) {
   if (args?.tasks !== undefined) {
-    if (!Array.isArray(args.tasks) || args.tasks.length < 1 || args.tasks.length > MAX_BATCH_TASKS) {
-      throw new Error('tasks 必须是 1 到 ' + MAX_BATCH_TASKS + ' 个任务对象组成的数组。')
+    if (!Array.isArray(args.tasks) || args.tasks.length < 1) {
+      throw new Error('tasks 必须是由至少 1 个任务对象组成的数组（数量不限）。')
     }
     for (const item of args.tasks) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('tasks 的每一项必须是对象（该工具的单任务参数字段）。')
     }
-    return args.tasks.map(item => ({ ...item }))
+    return args.tasks.map(item => {
+      const task = { ...item }
+      // Per-task copies are not allowed: strip batch/copy controls so a task item cannot multiply
+      // deliverables or inflate usage records.
+      delete task.output_count; delete task.output_index; delete task.batch_confirmation; delete task.tasks; delete task.preferences
+      return task
+    })
   }
   const count = args?.output_count
-  if (count !== undefined && (!Number.isSafeInteger(count) || count < 1 || count > MAX_BATCH_TASKS)) {
-    throw new Error('output_count 必须是 1 到 ' + MAX_BATCH_TASKS + ' 之间的整数（默认 1）。')
+  if (count !== undefined && (!Number.isSafeInteger(count) || count < 1)) {
+    throw new Error('output_count 必须是大于等于 1 的整数（默认 1，数量不限）。')
   }
   if (Number.isSafeInteger(count) && count >= 2) {
     const base = { ...args }

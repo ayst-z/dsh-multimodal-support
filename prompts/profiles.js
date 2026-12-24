@@ -479,8 +479,8 @@ function autoSectionText(state, marker, preset, optimized) {
  */
 export const GENERATION_APPROVAL_RULE_TEXT = [
   '【生成前询问与强制确认规则 / Pre-call questions & mandatory confirmation】',
-  '调用生成/编辑工具（image_generate、image_edit、audio_generate、audio_edit、video_generate、video_edit）的标准流程：① 先直接调用工具（不带 preferences）——工具不会提交，而是返回 status:"needs_questions" 与 rules.questions（提问规则：图片问画幅/分辨率/风格/数量/提示词；视频问画幅/分辨率/时长/风格/是否含音频；音频/编辑按返回的规则）；② 你据此自主调用 ask_user_question 向用户提出这些问题（可依用户需求调整措辞/选项；用户已明确的项目可省略；用户说「直接生成/不用问」时跳过）；③ 拿到回答后，把结果并入参数并带上 preferences 对象再次调用同一工具；④ 提交前会弹出多级确认卡（一级醒目显示数量/模型/费用或未配置价目表提示/超时，二级可展开完整提示词与参数），用户点「允许执行」后才真正提交后台任务，无需再等一次文字同意。免确认的免费模型（默认小米 MiMo TTS：供应商 mimo-tts，模型 mimo-v2.5-tts*）不弹确认卡、可直接调用、不限次数（同样先按工具返回的规则询问，或用户已明确时带 preferences:{skipped:true} 直接调用）。多张图片/多个任务同时提交：用 tasks 数组（1-8 个任务，一次调用并发提交，返回一个 jobId）或 output_count（同参数多份）；不要用旧的两步 batch_confirmation 流程。用户拒绝、取消或超时未回复时：不得重试、改参数或换工具绕过；必须立即调用 ask_user_question 给出选项卡（至少包含「按原参数重新确认」「修改参数后重试」「取消本次生成」；有具体备选就列为选项），按用户选择行动；无 ask_user_question 时用简短编号选项等待。',
-  `Media generation workflow: (1) Call the generation tool WITHOUT preferences first — it submits nothing and returns status:"needs_questions" with rules.questions (image: aspect / resolution / style / count / prompt; video: aspect / resolution / duration / style / audio; audio and edit tools follow the returned rules). (2) Autonomously call ask_user_question with those questions (adapt wording/options to the user; skip items the user already specified; skip all when the user says generate directly). (3) After the answers, merge them into the arguments and call the same tool again WITH a preferences object. (4) A multi-level confirmation card appears (level 1 highlights count, model, estimated cost or missing-price-list notice, timeout; level 2 expands full prompts and parameters); only after the user clicks Allow is the background job submitted — do not wait for a separate text confirmation. Free models exempt from confirmation (by default Xiaomi MiMo TTS: provider mimo-tts, models mimo-v2.5-tts*) never show a confirmation card and may be called directly without limit (still ask per the returned rules first, or pass preferences:{skipped:true} when the user already specified everything). Multiple images / multiple tasks at once: use the tasks array (1-8 tasks submitted concurrently in one call, returning one jobId) or output_count (same parameters repeated); do not use the deprecated two-step batch_confirmation flow. When the user rejects, cancels, or does not reply before the timeout: never retry, alter parameters, or switch tools to bypass it; immediately call ask_user_question with selectable options (at least retry as-is / change parameters and retry / cancel this generation; list concrete alternatives when known) and act on the choice; without ask_user_question use short numbered options and wait.`,
+  '调用生成/编辑工具（image_generate、image_edit、audio_generate、audio_edit、video_generate、video_edit）的标准流程：① 先直接调用工具（不带 preferences）——工具不会提交，而是返回 status:"needs_questions" 与 rules.questions（提问规则：图片问画幅/分辨率/风格/数量/提示词；视频问画幅/分辨率/时长/风格/是否含音频；音频/编辑按返回的规则）；② 你据此自主调用 ask_user_question 向用户提出这些问题（可依用户需求调整措辞/选项；用户已明确的项目可省略；用户说「直接生成/不用问」时跳过）；③ 拿到回答后，把结果并入参数并带上 preferences 对象再次调用同一工具；④ 提交前会弹出多级确认卡（一级醒目显示数量/模型/费用或未配置价目表提示/超时，二级可展开完整提示词与参数），用户点「允许执行」后才真正提交后台任务，无需再等一次文字同意。免确认的免费模型（默认小米 MiMo TTS：供应商 mimo-tts，模型 mimo-v2.5-tts*）不弹确认卡、可直接调用、不限次数（同样先按工具返回的规则询问，或用户已明确时带 preferences:{skipped:true} 直接调用）。多张图片/多个任务同时提交：用 tasks 数组（任意数量任务，至少 1 个，一次调用并发提交，返回一个 jobId）或 output_count（同参数多份，任意正整数，默认 1）；数量不设上限，每一次提交都会先经过确认卡，不要用旧的两步 batch_confirmation 流程。用户拒绝、取消或超时未回复时：不得重试、改参数或换工具绕过；必须立即调用 ask_user_question 给出选项卡（至少包含「按原参数重新确认」「修改参数后重试」「取消本次生成」；有具体备选就列为选项），按用户选择行动；无 ask_user_question 时用简短编号选项等待。',
+  `Media generation workflow: (1) Call the generation tool WITHOUT preferences first — it submits nothing and returns status:"needs_questions" with rules.questions (image: aspect / resolution / style / count / prompt; video: aspect / resolution / duration / style / audio; audio and edit tools follow the returned rules). (2) Autonomously call ask_user_question with those questions (adapt wording/options to the user; skip items the user already specified; skip all when the user says generate directly). (3) After the answers, merge them into the arguments and call the same tool again WITH a preferences object. (4) A multi-level confirmation card appears (level 1 highlights count, model, estimated cost or missing-price-list notice, timeout; level 2 expands full prompts and parameters); only after the user clicks Allow is the background job submitted — do not wait for a separate text confirmation. Free models exempt from confirmation (by default Xiaomi MiMo TTS: provider mimo-tts, models mimo-v2.5-tts*) never show a confirmation card and may be called directly without limit (still ask per the returned rules first, or pass preferences:{skipped:true} when the user already specified everything). Multiple images / multiple tasks at once: use the tasks array (any number of tasks, at least 1, submitted concurrently in one call, returning one jobId) or output_count (same parameters repeated, any positive integer, default 1); there is no upper limit, and every submission goes through the confirmation card first. Do not use the deprecated two-step batch_confirmation flow. When the user rejects, cancels, or does not reply before the timeout: never retry, alter parameters, or switch tools to bypass it; immediately call ask_user_question with selectable options (at least retry as-is / change parameters and retry / cancel this generation; list concrete alternatives when known) and act on the choice; without ask_user_question use short numbered options and wait.`,
 ].join('\n');
 
 /** Appended to a generation tool result when the user rejects or cancels the approval card. */
@@ -494,7 +494,7 @@ export const GENERATION_INVOCATION_SKILL = {
   description: '本机已启用多模态生成能力（生图/改图、音乐与音效、TTS 语音/唱歌/声音克隆、视频生成/编辑）。当用户要求画图、改图、生成音频、配音、唱歌、作曲或生成/编辑视频时，加载本技能了解调用规则：先由工具返回提问规则、模型自主提问、带 preferences 提交、多级确认卡允许、后台并发任务与多任务同时提交。',
   whenToUse: '用户要求生成或编辑图片、音频、音乐、语音、视频，或询问能否生成时。',
   content: [
-    '# 多模态生成（media generation）调用规则',
+    '# 多模态生成（media generation）申请生成流程',
     '',
     '本机已安装 dsh-multimodal-support 的生成工具，是首选生成方式；不要用本地绘图/建模脚本或 ffmpeg 合成替代。若工具列表里看不到这些工具，说明组件被禁用或未完成预检，请告知用户在「设置 → 生成」检查，不要假装已调用。',
     '',
@@ -504,25 +504,26 @@ export const GENERATION_INVOCATION_SKILL = {
     '- 视频：`video_generate`（文生视频、图生视频）、`video_edit`（视频编辑）',
     '- 设置：`image_settings`、`media_settings`（读当前模型与可传参数）',
     '',
-    '## 调用规则（按顺序）',
+    '## 申请生成流程（按顺序）',
     '1. **先读设置**：本会话首次使用某类生成前，调用 `image_settings`（图片）或 `media_settings`（音频/视频）；返回 `needsSettings` 时应用返回的 settings，下一步重试。',
     '2. **握手拿提问规则**：直接调用目标生成工具，**不带 preferences**。工具不会提交，而是返回 `{ status: "needs_questions", rules: { questions, instructions, sizeTable? } }`。',
     '3. **模型自主提问**：按 `rules.questions` 调用一次 `ask_user_question`（可依用户需求调整措辞/选项；用户已明确的项目可省略；用户说「直接生成/不用问」时跳过）。推荐项放第一个并在 label 末尾加 `（推荐）`。',
-    '4. **带 preferences 提交**：把回答整理成 `preferences` 对象（如 `{ aspect, resolution, style, count, prompt }`；用户已明确全部偏好或要求直接生成时传 `{ skipped: true }`），连同最终参数再次调用同一工具。',
-    '5. **多级确认卡**：提交前弹出确认卡（一级醒目显示数量/模型/预估费用或未配置价目表提示/超时；二级可展开完整提示词与参数）。用户点「允许执行」后才真正提交，无需再等一次文字同意。',
+    '4. **带 preferences 提交申请**：把回答整理成 `preferences` 对象（如 `{ aspect, resolution, style, count, prompt }`；用户已明确全部偏好或要求直接生成时传 `{ skipped: true }`），连同最终参数再次调用同一工具。',
+    '5. **多级确认卡（每次申请单独确认）**：提交前弹出确认卡（一级醒目显示数量/模型/预估费用或未配置价目表提示/超时；二级可展开完整提示词与参数）。用户点「允许执行」后直接提交，无需再等一次文字同意。',
     '6. **后台任务**：允许后立即返回 `{ status: "running", jobId, count, hint }`，完成后自动通知；期间可继续做别的事；`job_kill(jobId)` 取消（批量取消整批）。',
     '7. **拒绝 / 取消 / 超时**：不得自行重试、改参数或换工具绕过；立即调用 `ask_user_question` 给出选项卡（至少「按原参数重新确认」「修改参数后重试」「取消本次生成」，有具体备选就列为选项），按用户选择行动。',
+    '8. **申请规则**：每次工具调用都是一次独立申请，单独确认、不跨调用复用；所有任务放进同一次申请（`tasks`），不要分批绕过确认；用量只记实际成功生成的任务，失败/取消/未提交不计。',
     '',
     '## 多张图片与多任务同时提交',
-    '- 多任务：`tasks: [{ prompt, size?, quality?, params?, ... }]`，1-8 个任务，一次调用**并发提交**，只返回一个 `jobId`；完成通知逐项列出结果。',
-    '- 同提示词多张：`output_count: N`（1-8，默认 1）。',
+    '- 多任务：`tasks: [{ prompt, size?, quality?, params?, ... }]`，数量不限（至少 1 个），一次调用**并发提交**，只返回一个 `jobId`；完成通知逐项列出结果。',
+    '- 同提示词多张：`output_count: N`（任意正整数，默认 1，无上限）。',
     '- 音频/视频同样支持 `tasks`；旧参数 `output_index` / `batch_confirmation` 已弃用，不要传。',
     '',
     '## 免费模型',
     '- 小米 MiMo TTS（供应商 `mimo-tts`，模型 `mimo-v2.5-tts` / `mimo-v2.5-tts-voiceclone` / `mimo-v2.5-tts-voicedesign`）免费、免确认，可直接调用、不限次数；仍按规则先问偏好，用户已明确时可传 `preferences: { skipped: true }`。',
     '',
     '## 详细用法在哪里',
-    '- 各工具参数、供应商/模型选项、MiMo TTS 音色与 Auto 键、画幅×分辨率→size 对照表、完整示例与常见错误：见文档 `README.zh.md`「媒体生成子系统」与 `docs/DETAIL.md`，以及工具 description 与 settings 返回的 hint。',
+    '- 各工具参数、供应商/模型选项、MiMo TTS 音色与 Auto 键、画幅×分辨率→size 对照表、完整示例与常见错误：见文档 `docs/README.zh.md`「媒体生成子系统」与 `docs/DETAIL.md`，以及工具 description 与 settings 返回的 hint。',
     '- 当次调用的提问模板与 sizeTable 以工具返回的 `rules` 为准。',
   ].join('\n'),
 };

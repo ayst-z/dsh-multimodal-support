@@ -11,10 +11,10 @@
 - **调用前询问握手**：首次调用不带 `preferences` 只返回提问规则（`needs_questions`）；模型自主用 `ask_user_question` 提问（图片 5 问：画幅/分辨率/风格/数量/提示词；视频 5 问：画幅/分辨率/时长/风格/是否含音频），再带 `preferences` 提交。
 - **多级确认卡**：一级醒目显示数量/模型/预估费用或未配置价目表警示/超时/用户选择/任务列表；二级展开完整提示词与参数；三级原始 JSON；支持允许/拒绝、失败恢复、Enter/Esc。
 - **确认逻辑修复**：走 `userQuestions` 的 approval intent（不受 `approval: never` 影响）；拒绝/取消/超时后强制模型给出三选项卡；超时默认 120 秒，可配置。
-- **多张图片 / 多任务同时提交**：`tasks` 1–8 并发、单 `jobId`、逐项结果；`output_count` 1–8 默认 1；旧 `output_index`/`batch_confirmation` 与「成品总数已锁定」规则已移除。
+- **多张图片 / 多任务同时提交**：`tasks` 与 `output_count` 数量不限（任意正整数，默认 1），一次调用并发提交、单 `jobId`、逐项结果；每次工具调用是一次独立申请、单独确认，所有任务放进同一次申请；用量只记实际成功任务，不多报；旧 `output_index`/`batch_confirmation` 与「成品总数已锁定」规则已移除。
 - **小米 MiMo TTS**：`mimo-tts` 免费免确认，支持朗读/唱歌/声音克隆/音色设计。
 - **计价器与用量账本**：价目表默认留空，确认卡显示预估费用或「未配置价目表」提示；`usage.json` 记录每次成功生成；账户余额轮询支持 Moonshot/DeepSeek/MiniMax。
-- **自带调用技能 `media-generation`**：只含简明调用规则，详细用法见文档；原生设置 UI 重做（「模型 / 设置」双选项卡 + 六张设置卡）。
+- **自带调用技能 `media-generation`**：只含简明申请生成流程规则，详细用法见文档；原生设置 UI 重做（「模型 / 设置」双选项卡 + 六张设置卡）。
 - **输入桥接**：视频/音频/PDF 原生输入（OpenAI Chat/Responses、Anthropic Messages、Google generateContent），`read_video`/`read_audio`/`read_pdf`/`load_media`，发送容错与子代理支持。
 
 三个组件：`dsh-multimodal`（桥接）、`dsh-opencode-session-header`（会话头）、`dsh-multimodal-generation`（生成），默认全部开启。
@@ -43,10 +43,10 @@
 - **Pre-call handshake**: the first call without `preferences` submits nothing and returns question rules (`needs_questions`); the model asks via `ask_user_question` (image: aspect/resolution/style/count/prompt; video: aspect/resolution/duration/style/audio), then calls again with `preferences`.
 - **Multi-level confirmation card**: level 1 highlights count, model, estimated cost or a missing-price-list warning, timeout, user choices and task list; level 2 expands full prompts and parameters; level 3 shows raw JSON; Allow/Reject, failure recovery, Enter/Esc.
 - **Reliable confirmation**: uses the `userQuestions` approval intent (not blocked by `approval: never`); after reject/cancel/timeout the model must present three options; default timeout 120 s, configurable.
-- **Multi-image / multi-task submission**: `tasks` (1–8) run concurrently in one job with per-item results; `output_count` (1–8, default 1); legacy `output_index`/`batch_confirmation` and the old total-lock rule are removed.
+- **Multi-image / multi-task submission**: `tasks` and `output_count` have no upper limit (any positive integer, default 1) and run concurrently in one job with per-item results; every tool call is one independent application confirmed once, all tasks go into that single request, and usage records only actually successful tasks; legacy `output_index`/`batch_confirmation` and the old total-lock rule are removed.
 - **Xiaomi MiMo TTS**: `mimo-tts`, free and exempt from confirmation — speech, singing, voice clone and voice design.
 - **Price list and usage ledger**: empty by default; the card shows an estimate or a missing-price-list notice; `usage.json` records each successful task; account balance polling for Moonshot/DeepSeek/MiniMax.
-- **Bundled `media-generation` skill**: concise invocation rules only, with detailed usage in the docs; redesigned native settings UI (Model/Settings tabs and six settings cards).
+- **Bundled `media-generation` skill**: concise application-flow rules only, with detailed usage in the docs; redesigned native settings UI (Model/Settings tabs and six settings cards).
 - **Input bridge**: native video/audio/PDF input across OpenAI Chat/Responses, Anthropic Messages and Google generateContent; `read_video`/`read_audio`/`read_pdf`/`load_media`; send fallback and subagent support.
 
 Three components: `dsh-multimodal` (bridge), `dsh-opencode-session-header` (session header) and `dsh-multimodal-generation` (generation), all enabled by default.

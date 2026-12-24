@@ -309,7 +309,7 @@ test('output_count batch creates one job without batch_confirmation; preflight f
   await h.tools.get('image_settings').execute({ refresh: true }, h.makeExec(otherSession))
   await assert.rejects(() => h.tools.get('image_generate').execute({ preferences: { skipped: true }, prompt: '猫', model: 'wrong-model', output_count: 1 }, h.makeExec(otherSession)), /模型|model/i)
   await assert.rejects(() => h.tools.get('image_edit').execute({ preferences: { skipped: true }, prompt: '改图' }, h.makeExec(otherSession)), /参考图/)
-  await assert.rejects(() => h.tools.get('image_generate').execute({ preferences: { skipped: true }, tasks: Array.from({ length: 9 }, (_, i) => ({ prompt: 't' + i })) }, h.makeExec(otherSession)), /tasks/)
+  await assert.rejects(() => h.tools.get('image_generate').execute({ preferences: { skipped: true }, tasks: [] }, h.makeExec(otherSession)), /tasks/)
   assert.equal(fake.started.length, beforeFailJobs, 'preflight failures create no jobs')
   assert.equal(h.imageCalls.length, beforeFailCalls, 'preflight failures never call upstream')
 

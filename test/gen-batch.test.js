@@ -245,7 +245,7 @@ test('image_edit, audio_generate and video_generate tasks run concurrently and f
   assert.ok(dVid.result.startsWith('已生成 2/2 个视频') && dVid.result.includes('视频本地路径：'))
 })
 
-test('tasks preflight failure rejects whole batch without creating job or calling upstream; >8 rejected', async () => {
+test('tasks preflight failure rejects whole batch without creating job or calling upstream; empty tasks rejected', async () => {
   const fake = makeFakeJobs()
   const h = await makeBatchHost({ jobs: fake.jobs })
   const genImg = h.tools.get('image_generate')
@@ -254,9 +254,9 @@ test('tasks preflight failure rejects whole batch without creating job or callin
   await assert.rejects(() => h.tools.get('image_edit').execute({ preferences: { skipped: true }, tasks: [{ prompt: 'a', images: [h.refFile] }, { prompt: 'b' }] }, h.exec()), /参考图/)
   await assert.rejects(() => h.tools.get('audio_edit').execute({ preferences: { skipped: true }, tasks: [{ prompt: 'a', audios: ['https://x.test/1.mp3'] }, { prompt: 'b' }] }, h.exec()), /audios/)
   await assert.rejects(() => h.tools.get('video_edit').execute({ preferences: { skipped: true }, tasks: [{ prompt: 'a' }] }, h.exec()), /参考/)
-  await assert.rejects(() => genImg.execute({ preferences: { skipped: true }, tasks: Array.from({ length: 9 }, () => ({ prompt: 'x' })) }, h.exec()), /tasks/)
   await assert.rejects(() => genImg.execute({ preferences: { skipped: true }, tasks: [] }, h.exec()), /tasks/)
-  await assert.rejects(() => genImg.execute({ preferences: { skipped: true }, output_count: 9 }, h.exec()), /output_count/)
+  await assert.rejects(() => genImg.execute({ preferences: { skipped: true }, output_count: 0 }, h.exec()), /output_count/)
+  await assert.rejects(() => genImg.execute({ preferences: { skipped: true }, output_count: 1.5 }, h.exec()), /output_count/)
   assert.equal(fake.records.length, 0)
   assert.equal(h.imageCalls.length, 0)
   assert.equal(h.mediaCalls.length, 0)
@@ -275,6 +275,43 @@ test('output_count:3 expands to 3 concurrent same-prompt tasks without batch_con
   assert.ok(h.imageCalls.every(c => c.prompt === '同一只猫'))
   const paths = done.result.split('\n').filter(l => l.startsWith('生成图片本地路径：')).map(l => l.slice('生成图片本地路径：'.length))
   assert.equal(new Set(paths).size, 3, 'three distinct saved files')
+})
+
+
+test('no quantity cap: tasks and output_count above 8 are accepted and run concurrently', async () => {
+  const fake = makeFakeJobs()
+  const h = await makeBatchHost({ jobs: fake.jobs })
+  const tasks = Array.from({ length: 10 }, (_, i) => ({ prompt: '任务' + (i + 1) }))
+  const running = await h.tools.get('image_generate').execute({ preferences: { skipped: true }, tasks }, h.exec())
+  assert.equal(running.count, 10)
+  assert.equal(fake.records.length, 1)
+  const done = await fake.records[0].hooks.done
+  assert.equal(done.status, 'completed')
+  assert.ok(done.result.startsWith('已生成 10/10 张图片'))
+  assert.equal(h.imageCalls.length, 10)
+  const running2 = await h.tools.get('image_generate').execute({ preferences: { skipped: true }, prompt: '同一只猫', output_count: 9 }, h.exec())
+  assert.equal(running2.count, 9)
+  const done2 = await fake.records[1].hooks.done
+  assert.equal(done2.status, 'completed')
+  assert.ok(done2.result.startsWith('已生成 9/9 张图片'))
+  assert.equal(h.imageCalls.length, 19)
+})
+
+
+test('per-task output_count is ignored: no extra copies and no over-reported usage', async () => {
+  const fake = makeFakeJobs()
+  const pricing = createPricingStore({ directory: await mkdtemp(path.join(tmpdir(), 'mm-bp-nocap-')) })
+  pricing.writePrices([{ providerId: 'minimax-cn', modelId: 'MiniMax-H3-Image', unit: 'image', price: 0.3, currency: 'CNY' }])
+  const h = await makeBatchHost({ jobs: fake.jobs, pricing })
+  const running = await h.tools.get('image_generate').execute({ preferences: { skipped: true }, tasks: [{ prompt: 'a', output_count: 5 }, { prompt: 'b', output_count: 3 }] }, h.exec('nocap-1'))
+  assert.equal(running.count, 2)
+  const done = await fake.records[0].hooks.done
+  assert.equal(done.status, 'completed')
+  assert.ok(done.result.startsWith('已生成 2/2 张图片'))
+  assert.equal(h.imageCalls.length, 2, 'per-task output_count does not create extra upstream calls')
+  const usage = await pricing.readUsage()
+  assert.equal(usage.length, 2, 'only actual successful tasks are recorded')
+  assert.ok(usage.every(u => u.quantity === 1 && u.cost === 0.3 && u.jobId === fake.records[0].id), 'usage quantity is 1 per task, never inflated')
 })
 
 test('sync fallback (no jobs service) returns batch object and output.render renders multiple items with presentationMeta null', async () => {

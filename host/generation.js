@@ -57,7 +57,7 @@ function capLines(lines, max = 900) {
 function taskListOf(args) {
   const raw = Array.isArray(args?.tasks) ? args.tasks.filter(t => t && typeof t === 'object' && !Array.isArray(t)) : []
   if (raw.length) return raw
-  const count = Number.isSafeInteger(args?.output_count) && args.output_count > 1 ? Math.min(args.output_count, 16) : 0
+  const count = Number.isSafeInteger(args?.output_count) && args.output_count > 1 ? args.output_count : 0
   if (count > 1) return Array.from({ length: count }, () => ({ ...args, output_count: 1, output_index: 1, batch_confirmation: undefined, tasks: undefined }))
   return null
 }
