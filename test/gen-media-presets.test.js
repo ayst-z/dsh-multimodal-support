@@ -33,7 +33,7 @@ const PRESET_IDS = [
   'tencent-vod-sfx', 'iflytek-tts', 'iflytek-long-tts', 'comfyui-audio', 'custom-audio',
   'comfyui-video', 'custom-video', 'kokoro-speech', 'gpt-sovits-speech', 'cosyvoice-speech',
   'ace-step-music', 'localai-speech', 'localai-music', 'localai-sound-effects',
-  'vllm-omni-speech', 'vllm-omni-audio', 'localai-video', 'vllm-omni-video', 'sglang-video',
+  'vllm-omni-speech', 'vllm-omni-audio', 'localai-video', 'vllm-omni-video', 'sglang-video', 'mimo-tts',
 ];
 
 const MIB = 1024 * 1024;
@@ -53,8 +53,8 @@ test('导出常量与上限数值与参考实现一致', () => {
   assert.equal(MAX_VIDEO_REFERENCES, 10);
 });
 
-test('MEDIA_PRESETS 覆盖全部 50 个 preset 且结构与类型合法', () => {
-  assert.equal(Object.keys(MEDIA_PRESETS).length, 50);
+test('MEDIA_PRESETS 覆盖全部 51 个 preset 且结构与类型合法', () => {
+  assert.equal(Object.keys(MEDIA_PRESETS).length, 51);
   assert.deepEqual(Object.keys(MEDIA_PRESETS), PRESET_IDS);
   for (const id of PRESET_IDS) {
     const preset = MEDIA_PRESETS[id];
@@ -95,7 +95,7 @@ test('MEDIA_PRESETS 覆盖全部 50 个 preset 且结构与类型合法', () => 
       assert.ok(Object.hasOwn(preset, 'referenceNames'), id);
     }
   }
-  assert.equal(PRESET_IDS.filter((id) => MEDIA_PRESETS[id].kind === 'audio').length, 34);
+  assert.equal(PRESET_IDS.filter((id) => MEDIA_PRESETS[id].kind === 'audio').length, 35);
   assert.equal(PRESET_IDS.filter((id) => MEDIA_PRESETS[id].kind === 'video').length, 16);
 });
 

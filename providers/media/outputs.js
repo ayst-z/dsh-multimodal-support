@@ -1,6 +1,6 @@
 // Portable output selection: native JSON shapes, URL downloads, and raw binary responses.
 import { AUDIO_LIMIT, EXTENSION_MIME, MEDIA_FORMATS, MIB } from './constants.js';
-import { decodeMedia, encodedMedia, mediaExtensionOfFile, mediaResult } from './files.js';
+import { decodeMedia, detectedBase64, encodedMedia, mediaExtensionOfFile, mediaResult } from './files.js';
 import { pathId, submissionError } from './errors.js';
 
 export const BINARY_OUTPUTS = new Set([
@@ -20,7 +20,7 @@ export const OUTPUT_ALIASES = new Map([
 ]);
 
 const DEFAULT_EXTENSION = {
-  'minimax-speech': 'mp3', 'minimax-music': 'mp3',
+  'minimax-speech': 'mp3', 'minimax-music': 'mp3', 'mimo-tts': 'wav',
   'google-speech': 'wav', 'google-video': 'mp4',
   'bailian-tts': 'wav', 'bailian-music': 'mp3', 'bailian-scene-audio': 'wav',
   'tencent-tts': 'mp3', 'tencent-mureka': 'mp3', 'tencent-vod-music': 'mp3', 'tencent-vod-sfx': 'mp3',
@@ -100,6 +100,11 @@ export async function parseProtocolOutput(responseType, result, ctx) {
     }
     case 'google-speech':
       return encodedMedia(googleOutput(result, 'audio')?.data, 'base64', 'wav');
+    case 'mimo-tts': {
+      const data = result?.choices?.[0]?.message?.audio?.data;
+      if (typeof data !== 'string' || !data) throw new Error('MiMo TTS 响应中没有音频数据（choices[0].message.audio.data 缺失）。');
+      return detectedBase64(data, 'audio', extension || 'wav');
+    }
     case 'google-video':
       return googleVideoResult(result, ctx);
     case 'bailian-tts':

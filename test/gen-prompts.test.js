@@ -706,7 +706,7 @@ test('sizeRuleText mirrors payload size modes and controls', () => {
 
   const aspect = sizeRuleText({ sizeMode: 'auto', control: 'aspect', sizeOptions: ['3:4'] });
   assert.ok(aspect.includes('可选尺寸：3:4'));
-  assert.ok(aspect.includes('- 该模型只吃宽高比：size 给 3:4 这类比例即可。'));
+  assert.ok(aspect.includes('- 该模型按宽高比控制尺寸：size 优先传「宽x高」（如 1536x2048 表示 3:4，可结合可选档位换算）；仅当模型支持时才传 3:4 这类比例字符串。'));
 
   const prompt = sizeRuleText({ sizeMode: 'auto', control: 'prompt' });
   assert.ok(prompt.includes('- 该模型不收尺寸：尺寸会自动写进提示词，不要重复写。'));
@@ -774,7 +774,7 @@ test('promptSectionText Auto branch covers optimization, preset, marker and qual
   assert.ok(text.includes('模型必须从当前提供商的目录里选，提供商不能换。'));
   assert.ok(!text.includes('提供商和模型同样由选择器控制'));
   assert.ok(text.includes('可选尺寸：1K / 2K'));
-  assert.ok(text.includes('- 该模型只吃宽高比：size 给 3:4 这类比例即可。'));
+  assert.ok(text.includes('- 该模型按宽高比控制尺寸：size 优先传「宽x高」（如 1536x2048 表示 3:4，可结合可选档位换算）；仅当模型支持时才传 3:4 这类比例字符串。'));
   assert.ok(text.includes('质量为自动：可从 qualityOptions 选一个档位传 quality，不传则用上游默认。目录缺少档位时按候选查询。'));
   assert.ok(text.includes('- 只交付图片行。除非用户明确要求看图或解说，否则不读取成品、不评价画质、不描述画面。'));
   assert.ok(text.includes('- 收到 needsSettings：应用同一步返回的设置，只调整受影响的内容，再发起新调用。'));
@@ -1073,7 +1073,7 @@ test('promptSectionText On branch handles presets, adapters, workflows and edit 
     sizeOptions: ['1:1', '16:9']
   });
   assert.ok(sized.includes('可选尺寸：1:1 / 16:9'));
-  assert.ok(sized.includes('- 该模型只吃宽高比：size 给 3:4 这类比例即可。'));
+  assert.ok(sized.includes('- 该模型按宽高比控制尺寸：size 优先传「宽x高」（如 1536x2048 表示 3:4，可结合可选档位换算）；仅当模型支持时才传 3:4 这类比例字符串。'));
 
   for (const text of [withPreset, withParams, editDifferent, editSame, byAdapter, sized]) {
     assertNoLegacy(text);

@@ -221,6 +221,19 @@ function speechPromptProfile(generator, model, auto, enabled, selectedDelivery) 
   return guide.join(' ');
 }
 
+function mimoSpeechProfile(model, enabled) {
+  const id = String(model || '');
+  const guide = [SPEECH_TRANSCRIPT, enabled ? SPEECH_DRAFT : SPEECH_DRAFT_OFF];
+  if (id === 'mimo-v2.5-tts-voiceclone') {
+    guide.push('当前是小米 MiMo 音色克隆模型：请用 audio_edit 调用，把 1 个参考音频的 HTTP(S) URL（WAV 或 MP3 格式）放进 audios 数组，prompt 只放要合成的话。无需设置音色 voice，也不要把音色描述写进 prompt。');
+  } else if (id === 'mimo-v2.5-tts-voicedesign') {
+    guide.push('当前是小米 MiMo 音色设计模型：prompt 只放要朗读的台词，音色描述必须写进 options.voiceDesign（例如「中年男性，低沉磁性，纪录片旁白」），不要把音色描述与台词混在一起，options.format 可选 wav 或 mp3。');
+  } else {
+    guide.push('当前是小米 MiMo TTS（默认朗读，音色可用 options.voice 选 冰糖、茉莉、苏打、白桦、Mia、Chloe、Milo、Dean）。用户要求唱歌或演唱时传 options.style="sing"，prompt 放分行歌词（保留换行，不要改成散文），也可在 options.instruction 补充演唱风格；普通旁白省略 options.style（或传 "speak"），语速、语气、情绪等风格要求写 options.instruction。唱歌模式按歌词生成旋律唱腔，不能保证贴合某首原曲曲调。');
+  }
+  return guide.join(' ');
+}
+
 /**
  * Prompt guidance for a media generation request.
  *
@@ -235,6 +248,7 @@ function speechPromptProfile(generator, model, auto, enabled, selectedDelivery) 
 export function mediaPromptProfile(generator, kind, model, audioType, auto, enabled, speechDelivery) {
   const autoSpec = auto && typeof auto === 'object' ? auto : {};
   if (audioType === 'speech') {
+    if (generator === 'mimo-tts') return mimoSpeechProfile(model, enabled);
     return speechPromptProfile(generator, model, autoSpec, enabled, speechDelivery);
   }
   if (!enabled) return '直接使用用户给出的描述，保留原语言和措辞。';

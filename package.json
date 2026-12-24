@@ -1,7 +1,7 @@
 {
   "name": "dsh-multimodal-support",
-  "version": "2.0.0",
-  "description": "Native video, audio and PDF input bridge for DeepSeek Harness across OpenAI Chat Completions, OpenAI Responses, Anthropic Messages and Google generateContent routes, with rule-driven per-session request headers, native-style composer and tool-call media UI, and an on-demand image/audio/video media generation subsystem (8 tools, 18 image adapters, 50 audio/video generators).",
+  "version": "2.1.0",
+  "description": "Native video, audio and PDF input bridge for DeepSeek Harness across OpenAI Chat Completions, OpenAI Responses, Anthropic Messages and Google generateContent routes, with rule-driven per-session request headers, native-style composer and tool-call media UI, and an on-demand image/audio/video generation subsystem (8 tools, background jobs with completion notifications, user confirmation cards with timeout and cost hints, Xiaomi MiMo TTS, empty-by-default price list with usage ledger, account balance polling, bundled media-generation skill, 18 image adapters and 51 audio/video generators).",
   "license": "MIT",
   "author": "ayst-z",
   "type": "module",
@@ -28,6 +28,11 @@
     "image-generation",
     "video-generation",
     "audio-generation",
+    "text-to-speech",
+    "tts",
+    "mimo-tts",
+    "background-jobs",
+    "cost-tracking",
     "opencode",
     "kimi",
     "dsh-multimodal-support"

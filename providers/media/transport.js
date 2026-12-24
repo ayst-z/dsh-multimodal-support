@@ -14,7 +14,7 @@ export const MAX_DOWNLOAD_RETRIES = 3;
 const MAX_RETRY_AFTER_MS = 60 * 1000;
 
 const NATIVE_OUTPUT_TYPES = new Set([
-  'minimax-speech', 'minimax-music', 'google-speech', 'google-video',
+  'minimax-speech', 'minimax-music', 'mimo-tts', 'google-speech', 'google-video',
   'bailian-tts', 'bailian-music', 'bailian-scene-audio',
   'tencent-tts', 'tencent-mureka', 'tencent-vod-music', 'tencent-vod-sfx',
   'doubao-tts', 'doubao-scene-audio', 'doubao-music',

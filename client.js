@@ -2066,6 +2066,111 @@ window.__ModuleLoader__.load({
       '.mmtv-pdfWrap{display:flex;flex-direction:column;gap:6px}',
       '.mmpdf-pageImg{display:block;width:100%;max-width:480px;border-radius:var(--dsw-radius-md,8px);border:0.5px solid var(--dsw-alias-border-l1);background:#fff}',
     ].join('')
+    const GEN_NAT_CSS = [
+      '.mmgen-nat-page{display:flex;flex-direction:column;gap:24px;max-width:720px;width:100%;box-sizing:border-box;color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-back{align-self:flex-start;padding:0 2px;border:none;border-radius:var(--dsw-radius-xs);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.mmgen-nat-back:hover{color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-sectionHeader{display:flex;flex-direction:column;gap:4px}',
+      '.mmgen-nat-title{margin:0;font-size:16px;line-height:24px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-intro{margin:0;font-size:14px;line-height:22px;color:var(--dsw-alias-label-tertiary)}',
+      '.mmgen-nat-seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:4px;border:0;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover);align-self:flex-start}',
+      '.mmgen-nat-segBtn{box-sizing:border-box;position:relative;z-index:1;height:28px;padding:0 16px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;cursor:pointer;transition:color 120ms ease}',
+      '.mmgen-nat-segBtn[data-active="true"]{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft)}',
+      '.mmgen-nat-segBtn:hover:not(:disabled){color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-segBtn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px}',
+      '.mmgen-nat-panel{display:flex;flex-direction:column;gap:24px;min-width:0;width:100%}',
+      '.mmgen-nat-block{display:flex;flex-direction:column;gap:12px;min-width:0}',
+      '.mmgen-nat-blockTitle{margin:0;font-size:14px;line-height:22px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-rows{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}',
+      '.mmgen-nat-rowCard{border:0.5px solid var(--dsw-alias-settings-card-stroke);background:var(--dsw-alias-settings-card-fill);border-radius:var(--dsw-radius-xl);padding:12px 14px;display:flex;flex-direction:column;gap:16px;min-width:0}',
+      '.mmgen-nat-rowCardOpen{border-color:transparent;background:var(--dsw-alias-bg-module-platform);padding:14px 16px;overflow:clip;--editor-inset:16px;--editor-end:14px}',
+      '.mmgen-nat-rowHead{display:flex;align-items:center;gap:10px;min-height:28px;min-width:0}',
+      '.mmgen-nat-rowIdentity{display:inline-flex;flex:1 1 auto;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}',
+      '.mmgen-nat-rowName{font-size:14px;line-height:22px;font-weight:500;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.mmgen-nat-route{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.mmgen-nat-tag{flex:none;padding:1px 6px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xs);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}',
+      '.mmgen-nat-dot{box-sizing:border-box;display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;corner-shape:round}',
+      '.mmgen-nat-dotOk{background:var(--dsw-alias-state-success-primary)}',
+      '.mmgen-nat-dotMiss{background:var(--dsw-alias-state-error-primary)}',
+      '.mmgen-nat-missing{display:inline-flex;flex:none;align-items:center;gap:6px;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary)}',
+      '.mmgen-nat-credRow{display:inline-flex;flex:none;align-items:center;gap:6px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.mmgen-nat-rowActions{display:inline-flex;flex:none;align-items:center;gap:4px;margin-left:auto}',
+      '.mmgen-nat-btnPrimary,.mmgen-nat-btnSecondary{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;padding:0 14px;border-radius:var(--dsw-radius-md);font-family:inherit;font-size:14px;line-height:22px;cursor:pointer}',
+      '.mmgen-nat-btnPrimary{border:none;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}',
+      '.mmgen-nat-btnPrimary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}',
+      '.mmgen-nat-btnSecondary{border:0.5px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-btnSecondary:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      '.mmgen-nat-btnDanger{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-state-error-primary);font-family:inherit;font-size:14px;line-height:22px;cursor:pointer}',
+      '.mmgen-nat-btnDanger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-danger)}',
+      '.mmgen-nat-rowActions .mmgen-nat-btnSecondary,.mmgen-nat-rowActions .mmgen-nat-btnDanger,.mmgen-nat-compactBtn{height:28px;padding:0 10px;border-radius:var(--dsw-radius-sm);font-size:12px;line-height:18px}',
+      '.mmgen-nat-btnPrimary:disabled,.mmgen-nat-btnSecondary:disabled,.mmgen-nat-btnDanger:disabled,.mmgen-nat-addButton:disabled,.mmgen-nat-addModelBtn:disabled{opacity:0.4;cursor:default}',
+      '.mmgen-nat-btnPrimary:focus-visible,.mmgen-nat-btnSecondary:focus-visible,.mmgen-nat-btnDanger:focus-visible,.mmgen-nat-addButton:focus-visible,.mmgen-nat-addModelBtn:focus-visible,.mmgen-nat-back:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}',
+      '.mmgen-nat-editor{display:flex;flex-direction:column;gap:14px;min-width:0;--editor-inset:16px;--editor-end:14px}',
+      '.mmgen-nat-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}',
+      '@media(max-width:560px){.mmgen-nat-pair{grid-template-columns:minmax(0,1fr)}}',
+      '.mmgen-nat-field{display:flex;flex-direction:column;gap:6px;min-width:0}',
+      '.mmgen-nat-label{display:inline-flex;align-items:center;gap:10px;font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+      '.mmgen-nat-input{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:0.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);font-family:inherit;font-size:14px;line-height:22px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-select{max-width:240px;cursor:pointer}',
+      '.mmgen-nat-field .mmgen-nat-select{width:100%}',
+      '.mmgen-nat-input:focus{outline:none;border-color:var(--dsw-alias-state-business-primary)}',
+      '.mmgen-nat-input[aria-invalid="true"]{border-color:var(--dsw-alias-state-error-primary)}',
+      '.mmgen-nat-input::placeholder{color:var(--dsw-alias-label-tertiary)}',
+      '.mmgen-nat-input:disabled{opacity:0.6;cursor:default}',
+      '.mmgen-nat-textarea{box-sizing:border-box;width:100%;padding:6px 10px;border:0.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);font-family:inherit;font-size:13px;line-height:20px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);resize:vertical;min-height:56px}',
+      '.mmgen-nat-textarea:focus{outline:none;border-color:var(--dsw-alias-state-business-primary)}',
+      '.mmgen-nat-textarea[aria-invalid="true"]{border-color:var(--dsw-alias-state-error-primary)}',
+      '.mmgen-nat-error{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary)}',
+      '.mmgen-nat-hint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.mmgen-nat-inherit{margin:0;padding:8px 10px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.mmgen-nat-footer{position:sticky;bottom:0;z-index:2;display:flex;flex-flow:row wrap;align-items:center;gap:8px 12px;margin:0 calc(-1 * var(--editor-inset)) calc(-1 * var(--editor-end));padding:12px 16px;border-top:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-module-platform)}',
+      '.mmgen-nat-footLeft{display:flex;flex:1 1 200px;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}',
+      '.mmgen-nat-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto}',
+      '.mmgen-nat-confirmBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.mmgen-nat-addActions{display:flex}',
+      '.mmgen-nat-addButton{box-sizing:border-box;flex:1 1 0;min-width:180px;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:14px;line-height:22px;cursor:pointer}',
+      '.mmgen-nat-addButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      '.mmgen-nat-addCard{border:0.5px solid var(--dsw-alias-settings-card-stroke);background:var(--dsw-alias-settings-card-fill);border-radius:var(--dsw-radius-xl);padding:14px 16px;display:flex;flex-direction:column;gap:14px;list-style:none;overflow:clip;--editor-inset:16px;--editor-end:14px}',
+      '.mmgen-nat-addCard .mmgen-nat-editor{background:none;padding:0}',
+      '.mmgen-nat-fold{display:flex;flex-direction:column;gap:12px;padding-top:12px;border-top:0.5px solid var(--dsw-alias-border-l2)}',
+      '.mmgen-nat-foldHead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:28px}',
+      '.mmgen-nat-foldTitle{font-size:13px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-foldToggle{display:inline-flex;align-items:center;gap:4px;margin-left:-4px;padding:2px 2px 2px 4px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;font-family:inherit;font-size:13px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary);cursor:pointer}',
+      '.mmgen-nat-foldToggle:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.mmgen-nat-chevClosed{transform:rotate(-90deg)}',
+      '.mmgen-nat-foldBody{display:flex;flex-direction:column;gap:12px}',
+      '.mmgen-nat-foldBody[hidden]{display:none}',
+      '.mmgen-nat-cardModels{display:flex;flex-direction:column;gap:12px;padding-top:12px;border-top:0.5px solid var(--dsw-alias-border-l2)}',
+      '.mmgen-nat-subHead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}',
+      '.mmgen-nat-modelList{display:flex;flex-direction:column;gap:12px}',
+      '.mmgen-nat-modelEmpty{margin:0;padding:12px;border:1px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-lg);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}',
+      '.mmgen-nat-modelEntry{display:flex;flex-direction:column;gap:10px;position:relative;border:0.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);padding:6px 6px 6px 12px;background:transparent}',
+      '.mmgen-nat-modelRow{display:flex;align-items:center;gap:8px;min-width:0}',
+      '.mmgen-nat-modelSummary{display:flex;flex:1 1 auto;align-items:center;gap:8px;min-width:0;min-height:32px;padding-left:4px;cursor:pointer}',
+      '.mmgen-nat-modelSummaryId{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-modelSummaryName{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}',
+      '.mmgen-nat-addModelBtn{box-sizing:border-box;align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:18px;cursor:pointer;margin-top:4px}',
+      '.mmgen-nat-addModelBtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      '.mmgen-nat-currentCompact{gap:12px;padding:12px 14px}',
+      '.mmgen-nat-switchList{display:flex;flex-direction:column;min-width:0}',
+      '.mmgen-nat-groupCard{border:0.5px solid var(--dsw-alias-settings-card-stroke);background:var(--dsw-alias-settings-card-fill);border-radius:var(--dsw-radius-xl);padding:14px 16px;display:flex;flex-direction:column;gap:14px;min-width:0}',
+      '.mmgen-nat-groupTitle{margin:0;font-size:14px;line-height:22px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-divider{height:0;border-top:0.5px solid var(--dsw-alias-border-l2)}',
+      '.mmgen-nat-presetItem{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:0.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);min-width:0}',
+      '.mmgen-nat-presetHead{display:flex;align-items:center;gap:8px}',
+      '.mmgen-nat-paramSwitch{display:flex;align-items:center;gap:8px;min-height:32px;font-size:13px;color:var(--dsw-alias-label-primary);cursor:pointer}',
+      '.mmgen-nat-paramSwitch input{accent-color:var(--dsw-alias-state-business-primary)}',
+      '.mmgen-nat-balHead{display:flex;align-items:center;justify-content:space-between;gap:8px}',
+      '.mmgen-nat-balList{display:flex;flex-direction:column;gap:10px;min-width:0}',
+      '.mmgen-nat-balRow{display:flex;align-items:center;gap:10px;min-width:0;min-height:28px;flex-wrap:wrap}',
+      '.mmgen-nat-balMain{display:flex;flex:1 1 auto;flex-direction:column;gap:2px;min-width:0}',
+      '.mmgen-nat-balName{font-size:13px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary)}',
+      '.mmgen-nat-balAmount{font-size:14px;line-height:22px;font-weight:500;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}',
+      '.mmgen-nat-statGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}',
+      '.mmgen-nat-statBox{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:0.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-lg);min-width:0}',
+      '.mmgen-nat-statValue{font-size:14px;line-height:22px;font-weight:500;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}',
+    ].join('')
+
     function cloneJson(value) {
       try { return JSON.parse(JSON.stringify(value)) } catch { return value }
     }
@@ -2118,8 +2223,9 @@ window.__ModuleLoader__.load({
       }
       return h('span', { className: 'mmgen-kindIcon', 'data-kind-icon': kind }, h('svg', common, body))
     }
-    function SwitchControl({ checked, onChange, label, hint, disabled, testId }) {
+    function SwitchControl({ checked, onChange, label, hint, disabled, testId, extra }) {
       return h('button', {
+        ...(extra || {}),
         type: 'button', role: 'switch', 'aria-checked': Boolean(checked), 'aria-label': label, disabled: Boolean(disabled),
         className: 'mmgen-switchRow', 'data-switch': testId || label,
         onClick: e => { e?.stopPropagation?.(); if (!disabled) onChange(!checked) },
@@ -2417,6 +2523,9 @@ window.__ModuleLoader__.load({
       let providers = (Array.isArray(wire.providers) ? wire.providers : []).map(p => cloneJson(p))
       const nextActive = cloneJson(wire.active || { image: { providerId: '', modelId: '' }, audio: { providerId: '', modelId: '' }, video: { providerId: '', modelId: '' } }) || {}
       const nextBehavior = { ...(wire.behavior || {}) }
+      if (patchView && patchView.behavior && typeof patchView.behavior === 'object' && patchView.behavior.confirmation) {
+        nextBehavior.confirmation = { ...(nextBehavior.confirmation || {}), ...cloneJson(patchView.behavior.confirmation || {}) }
+      }
       let nextImgDef = { ...(nextBehavior.imageDefaults || {}) }
       for (const kind of GEN_KINDS) {
         if (!Object.prototype.hasOwnProperty.call(patchView, kind)) continue
@@ -2965,6 +3074,207 @@ window.__ModuleLoader__.load({
         triggerButton,
         open ? (Portal ? h(Portal, null, menuBody) : menuBody) : null,
         toast !== null ? h(ToastNode, { key: toast.seq, toastKey: toast.seq, text: toast.text, anchor: null, onDone: () => setToast(null) }) : null)
+    }
+
+    const CONFIRM_CARD_CSS = [
+      '.mmconfirm-root{box-sizing:border-box;width:100%;max-width:100%;margin:0 auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;border:0.5px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.35));border-radius:var(--dsw-radius-lg, 10px);background:var(--dsw-alias-bg-layer-1, #1f2026);box-shadow:var(--dsw-elevation-prominent, 0 8px 28px rgba(0,0,0,0.28));color:var(--dsw-alias-label-primary, #f3f4f6);font-size:13px;line-height:20px;overflow-wrap:anywhere;outline:none}',
+      '.mmconfirm-root:focus-visible{border-color:var(--dsw-alias-state-business-primary, #4f7cff)}',
+      '.mmconfirm-topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary, #b8bcc6)}',
+      '.mmconfirm-actionBadge{display:inline-flex;align-items:center;padding:1px 8px;border:0.5px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.4));border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-module-platform, rgba(128,128,128,0.1));color:var(--dsw-alias-label-primary, #f3f4f6);font-size:12px;line-height:18px;font-weight:500}',
+      '.mmconfirm-title{margin:0;font-size:18px;line-height:26px;font-weight:600;color:var(--dsw-alias-label-primary, #f3f4f6)}',
+      '.mmconfirm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}',
+      '.mmconfirm-cell{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--dsw-radius-md, 8px);background:var(--dsw-alias-bg-module-platform, rgba(128,128,128,0.1));min-width:0}',
+      '.mmconfirm-cellLabel{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary, #9aa0ab)}',
+      '.mmconfirm-cellVal{font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary, #f3f4f6);overflow-wrap:anywhere}',
+      '.mmconfirm-warnBox{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--dsw-radius-md, 8px);border:0.5px solid var(--dsw-alias-state-warn-label, #d97706);background:var(--dsw-alias-state-warn-bg, rgba(217,119,6,0.12));min-width:0}',
+      '.mmconfirm-warnTitle{font-size:14px;line-height:20px;font-weight:600;color:var(--dsw-alias-state-warn-label, #d97706)}',
+      '.mmconfirm-warnHint{font-size:12px;line-height:17px;color:var(--dsw-alias-state-warn-label, #d97706)}',
+      '.mmconfirm-timeoutTxt{font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary, #e5e7eb);font-weight:500}',
+      '.mmconfirm-prefRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary, #b8bcc6)}',
+      '.mmconfirm-tasks{display:flex;flex-direction:column;gap:6px}',
+      '.mmconfirm-taskRow{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border-radius:var(--dsw-radius-md, 8px);border:0.5px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.22))}',
+      '.mmconfirm-taskLine{display:flex;align-items:flex-start;gap:8px;min-width:0}',
+      '.mmconfirm-taskIdx{flex:none;font-size:12px;line-height:20px;font-weight:600;color:var(--dsw-alias-label-secondary, #b8bcc6)}',
+      '.mmconfirm-taskPrompt{flex:1;min-width:0;color:var(--dsw-alias-label-primary, #f3f4f6);font-size:13px;line-height:20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}',
+      '.mmconfirm-taskTags{display:flex;flex-wrap:wrap;gap:4px}',
+      '.mmconfirm-miniTag{display:inline-flex;align-items:center;padding:0 6px;border-radius:var(--dsw-radius-xs, 4px);background:var(--dsw-alias-bg-module-platform, rgba(128,128,128,0.12));color:var(--dsw-alias-label-secondary, #c0c4ce);font-size:11px;line-height:17px}',
+      '.mmconfirm-foldBtn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:0.5px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.35));border-radius:var(--dsw-radius-sm, 6px);background:transparent;color:var(--dsw-alias-label-primary, #eceef2);font-family:inherit;font-size:12px;line-height:18px;font-weight:500;cursor:pointer}',
+      '.mmconfirm-foldBtn:hover{background:var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.14))}',
+      '.mmconfirm-foldBtn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #4f7cff))}',
+      '.mmconfirm-chevClosed{transform:rotate(-90deg)}',
+      '.mmconfirm-detailPanel{display:flex;flex-direction:column;gap:10px;margin-top:8px;padding:10px;border-radius:var(--dsw-radius-md, 8px);border:0.5px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.3));background:var(--dsw-alias-bg-module-platform, rgba(128,128,128,0.08))}',
+      '.mmconfirm-taskBlock{display:flex;flex-direction:column;gap:6px}',
+      '.mmconfirm-taskBlockTitle{font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary, #c4c8d2)}',
+      '.mmconfirm-fullPrompt{max-height:220px;overflow:auto;padding:8px 10px;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-layer-1, #1f2026);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:19px;color:var(--dsw-alias-label-primary, #f3f4f6)}',
+      '.mmconfirm-paramLine{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary, #c8ccd4);overflow-wrap:anywhere}',
+      '.mmconfirm-note{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary, #a3a8b3)}',
+      '.mmconfirm-pre{margin:0;max-height:260px;overflow:auto;padding:8px 10px;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-markdown-code-block, #15161b);font-size:11px;line-height:17px;color:var(--dsw-alias-label-primary, #f3f4f6);white-space:pre}',
+      '.mmconfirm-fallbackDetail{margin:0;max-height:200px;overflow:auto;padding:8px 10px;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-bg-module-platform, rgba(128,128,128,0.1));white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:19px;color:var(--dsw-alias-label-secondary, #d0d4dc)}',
+      '.mmconfirm-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding-top:2px}',
+      '.mmconfirm-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px;padding:0 14px;border-radius:var(--dsw-radius-md, 8px);font-family:inherit;font-size:13px;line-height:20px;font-weight:500;cursor:pointer}',
+      '.mmconfirm-btnPrimary{border:none;background:var(--dsw-alias-button-primary-fill, #f4f4f5);color:var(--dsw-alias-label-primary-foreground, #18181b)}',
+      '.mmconfirm-btnPrimary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover, #e4e4e7)}',
+      '.mmconfirm-btnSecondary{border:0.5px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.45));background:transparent;color:var(--dsw-alias-label-primary, #f3f4f6)}',
+      '.mmconfirm-btnSecondary:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.14))}',
+      '.mmconfirm-btn:disabled{opacity:0.55;cursor:default}',
+      '.mmconfirm-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #4f7cff))}',
+      '.mmconfirm-errTxt{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary, #ef4444)}',
+      '@media(max-width:520px){.mmconfirm-grid{grid-template-columns:minmax(0,1fr)}.mmconfirm-root{padding:12px}}',
+    ].join('')
+
+    function confirmPromptSummary(text) {
+      const s = String(text || '').replace(/[ \t]+\n/g, '\n').trim()
+      return s.length > 160 ? s.slice(0, 160).trimEnd() + '…' : s
+    }
+
+    function GenerationConfirmCard(props) {
+      const useFx = React.useEffect || (() => {})
+      const t = makeGenT(props.t, GEN_ZH)
+      const isZh = t('mmLocaleTag') !== 'en'
+      const pi = props.matched || props.pendingInteraction || null
+      const q = pi && Array.isArray(pi.questions) ? pi.questions[0] : null
+      const qId = q && typeof q.id === 'string' ? q.id : ''
+
+      const [info, setInfo] = React.useState(null)
+      const [loading, setLoading] = React.useState(true)
+      const [showDetail, setShowDetail] = React.useState(false)
+      const [showRaw, setShowRaw] = React.useState(false)
+      const [submitting, setSubmitting] = React.useState(null)
+      const [submitErr, setSubmitErr] = React.useState('')
+
+      useFx(() => {
+        let alive = true
+        setShowDetail(false); setShowRaw(false); setSubmitting(null); setSubmitErr(''); setInfo(null); setLoading(true)
+        if (!qId) { setLoading(false); return () => { alive = false } }
+        const f = typeof props.fetchImpl === 'function' ? props.fetchImpl
+          : (typeof globalThis !== 'undefined' && typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null)
+        if (typeof f !== 'function') { setLoading(false); return () => { alive = false } }
+        f('/api/dsh-multimodal-support/confirmations/' + encodeURIComponent(qId), { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
+          .then(res => (res && typeof res.json === 'function') ? res.json().then(b => ({ ok: res.ok !== false && b && b.ok === true, b })) : { ok: false, b: null })
+          .then(({ ok, b }) => {
+            if (!alive) return
+            if (ok && b.confirmation && typeof b.confirmation === 'object') setInfo(b.confirmation)
+            setLoading(false)
+          })
+          .catch(() => { if (alive) { setInfo(null); setLoading(false) } })
+        return () => { alive = false }
+      }, [qId, props.fetchImpl])
+
+      const tasks = info && Array.isArray(info.tasks) ? info.tasks : []
+      const kind = info && info.toolName ? (/video/i.test(info.toolName) ? 'video' : /audio|tts|speech/i.test(info.toolName) ? 'audio' : 'image') : (/video/i.test(String(q && q.detail || '') + String(q && q.question || '')) ? 'video' : 'image')
+      const count = info && Number.isFinite(Number(info.count)) ? Number(info.count) : (tasks.length > 1 ? tasks.length : 1)
+      const actionText = info ? (isZh ? (info.actionZh || info.actionEn || '') : (info.actionEn || info.actionZh || '')) : ''
+      const badgeText = actionText || (q && q.header) || t('cfFallbackBadge')
+      const titleKey = kind === 'video' ? 'cfTitleVideo' : kind === 'audio' ? 'cfTitleAudio' : 'cfTitleImage'
+      const titleText = info ? t(titleKey, { n: count }) : (q && (q.question || q.header)) || t('cfWaitConfirm')
+      const modelStr = info ? ((info.providerName || info.providerId || '') + ((info.providerName || info.providerId) ? ' / ' : '') + (isZh ? (info.modelZh || info.model || '') : (info.modelEn || info.modelZh || info.model || ''))) : '—'
+      const countUnit = kind === 'video' ? t('cfUnitVideo') : kind === 'audio' ? t('cfUnitAudio') : t('cfUnitImage')
+      const countText = isZh ? (countUnit ? count + ' ' + countUnit : String(count)) : String(count)
+      const timeoutSec = info && info.timeoutSeconds !== undefined && info.timeoutSeconds !== null ? Number(info.timeoutSeconds) : 120
+      const timeoutText = timeoutSec > 0 ? t('cfTimeoutAfter', { n: timeoutSec }) : t('cfTimeoutNever')
+      const showCost = !info || info.showCost !== false
+      const pricingOk = Boolean(info && info.pricing && info.pricing.configured)
+      const priceText = info && info.pricing ? (isZh ? (info.pricing.textZh || info.pricing.textEn || '') : (info.pricing.textEn || info.pricing.textZh || '')) : ''
+      const prefsRaw = info && info.preferences && typeof info.preferences === 'object' && !info.preferences.skipped ? info.preferences : null
+      const prefChips = prefsRaw ? Object.entries(prefsRaw).filter(([k, v]) => k !== 'skipped' && v !== undefined && v !== null && v !== '').slice(0, 5).map(([k, v]) => k + ': ' + (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : JSON.stringify(v))) : []
+
+      const decide = allow => {
+        if (submitting) return
+        const target = (props.matched && typeof props.matched.answer === 'function') ? props.matched
+          : (pi && typeof pi.answer === 'function' ? pi : null)
+        if (!target || !qId) { setSubmitErr(t('cfSubmitFailed')); return }
+        setSubmitting(allow ? 'allow' : 'reject')
+        setSubmitErr('')
+        let p
+        try { p = target.answer({ answers: [{ id: qId, selected: [allow ? '允许执行' : '拒绝'] }] }) } catch { setSubmitting(null); setSubmitErr(t('cfSubmitFailed')); return }
+        Promise.resolve(p).then(res => {
+          if (res === false) { setSubmitting(null); setSubmitErr(t('cfSubmitFailed')) }
+        }).catch(() => { setSubmitting(null); setSubmitErr(t('cfSubmitFailed')) })
+      }
+      const onRootKeyDown = e => {
+        if (!e || submitting) return
+        const tag = String(e.target && e.target.tagName || '').toLowerCase()
+        if (e.key === 'Escape') {
+          if (['input', 'textarea', 'select'].includes(tag)) return
+          e.preventDefault?.()
+          decide(false)
+          return
+        }
+        if (e.key === 'Enter') {
+          if (['input', 'textarea', 'select', 'button'].includes(tag)) return
+          e.preventDefault?.()
+          decide(true)
+        }
+      }
+
+      const detailBlocks = info ? tasks.map((task, i) => {
+        const rawPrompt = String(task.prompt || '')
+        const shownPrompt = info.showFullPrompt === false && rawPrompt.length > 160 ? rawPrompt.slice(0, 160).trimEnd() + '…' : rawPrompt
+        const refs = Array.isArray(task.refs) ? task.refs : []
+        const refText = refs.map(r => {
+          const lbl = isZh ? (r.labelZh || r.labelEn || r.kind || '') : (r.labelEn || r.labelZh || r.kind || '')
+          const names = Array.isArray(r.names) && r.names.length ? r.names.join(', ') : ''
+          return names ? lbl + ' (' + names + ')' : lbl
+        }).filter(Boolean).join(' · ')
+        const lines = [
+          task.size ? h('div', { key: 'sz', className: 'mmconfirm-paramLine' }, t('cfSizeTag') + ': ' + task.size) : null,
+          task.quality ? h('div', { key: 'ql', className: 'mmconfirm-paramLine' }, t('cfQualityTag') + ': ' + task.quality) : null,
+          task.options && Object.keys(task.options).length ? h('div', { key: 'op', className: 'mmconfirm-paramLine' }, t('cfParamsLabel') + ' (options): ' + JSON.stringify(task.options)) : null,
+          task.params && Object.keys(task.params).length ? h('div', { key: 'pr', className: 'mmconfirm-paramLine' }, t('cfParamsLabel') + ': ' + JSON.stringify(task.params)) : null,
+          info.showRefs !== false && refText ? h('div', { key: 'rf', className: 'mmconfirm-paramLine', 'data-confirm-refs': '1' }, t('cfRefsLabel') + ': ' + refText) : null,
+        ].filter(Boolean)
+        return h('div', { key: 'td-' + i, className: 'mmconfirm-taskBlock' },
+          tasks.length > 1 ? h('div', { className: 'mmconfirm-taskBlockTitle' }, '#' + (i + 1)) : null,
+          h('div', { className: 'mmconfirm-fullPrompt', 'data-confirm-full-prompt': String(i) }, shownPrompt),
+          ...lines)
+      }) : []
+
+      const taskSummaryNodes = tasks.map((task, i) => {
+        const lineKids = [h('div', { key: 'p', className: 'mmconfirm-taskPrompt' }, confirmPromptSummary(task.prompt))]
+        if (tasks.length > 1) lineKids.unshift(h('span', { key: 'idx', className: 'mmconfirm-taskIdx' }, '#' + (i + 1)))
+        const tagKids = []
+        if (task.size) tagKids.push(h('span', { key: 'sz', className: 'mmconfirm-miniTag', 'data-task-size': '1' }, String(task.size)))
+        if (task.quality) tagKids.push(h('span', { key: 'ql', className: 'mmconfirm-miniTag', 'data-task-quality': '1' }, String(task.quality)))
+        const children = [h('div', { key: 'l', className: 'mmconfirm-taskLine' }, ...lineKids)]
+        if (tagKids.length) children.push(h('div', { key: 'tags', className: 'mmconfirm-taskTags' }, ...tagKids))
+        return h('div', { key: 't-' + i, className: 'mmconfirm-taskRow', 'data-confirm-task': String(i) }, ...children)
+      })
+      const detailToggleBtn = h('button', { type: 'button', className: 'mmconfirm-foldBtn', 'data-confirm-toggle-detail': '1', 'aria-expanded': showDetail, onClick: () => { const next = !showDetail; setShowDetail(next); if (!next) setShowRaw(false) } },
+        h(ChevronDownNode, { size: 12, className: showDetail ? '' : 'mmconfirm-chevClosed' }), h('span', null, t('cfViewDetail')))
+      const rawToggleBtn = h('button', { type: 'button', className: 'mmconfirm-foldBtn', 'data-confirm-toggle-raw': '1', 'aria-expanded': showRaw, onClick: () => setShowRaw(v => !v) },
+        h(ChevronDownNode, { size: 12, className: showRaw ? '' : 'mmconfirm-chevClosed' }), h('span', null, t('cfRawJson')))
+      const detailPanel = showDetail ? h('div', { className: 'mmconfirm-detailPanel', 'data-confirm-detail-panel': '1' },
+        ...detailBlocks,
+        h('p', { className: 'mmconfirm-note', 'data-confirm-bg-note': '1' }, t('cfBgNote')),
+        rawToggleBtn,
+        showRaw ? h('pre', { className: 'mmconfirm-pre', 'data-confirm-raw-json': '1' }, JSON.stringify(tasks.map(task => task ? (task.rawArgs ?? null) : null), null, 2)) : null) : null
+      const foldSection = info ? h('div', null, detailToggleBtn, detailPanel) : null
+      const prefChipNodes = prefChips.map((txt, i) => h('span', { key: i, className: 'mmconfirm-miniTag', 'data-pref-chip': '1' }, txt))
+      const gridNode = info ? h('div', { className: 'mmconfirm-grid' },
+        h('div', { className: 'mmconfirm-cell' }, h('span', { className: 'mmconfirm-cellLabel' }, t('cfModelLabel')), h('span', { className: 'mmconfirm-cellVal', 'data-confirm-model': '1' }, modelStr)),
+        h('div', { className: 'mmconfirm-cell' }, h('span', { className: 'mmconfirm-cellLabel' }, t('cfCountLabel')), h('span', { className: 'mmconfirm-cellVal', 'data-confirm-count': '1' }, countText)),
+        !showCost ? null : (pricingOk
+          ? h('div', { className: 'mmconfirm-cell' }, h('span', { className: 'mmconfirm-cellLabel' }, t('cfCostLabel')), h('span', { className: 'mmconfirm-cellVal', 'data-confirm-cost': '1' }, priceText))
+          : h('div', { className: 'mmconfirm-warnBox', 'data-confirm-pricing-warning': '1' }, h('span', { className: 'mmconfirm-warnTitle' }, t('cfNoPriceTitle')), h('span', { className: 'mmconfirm-warnHint' }, t('cfNoPriceHint')))),
+        h('div', { className: 'mmconfirm-cell' }, h('span', { className: 'mmconfirm-cellLabel' }, t('cfTimeoutLabel')), h('span', { className: 'mmconfirm-timeoutTxt', 'data-confirm-timeout': '1' }, timeoutText))) : null
+      const tasksNode = info && taskSummaryNodes.length ? h('div', { className: 'mmconfirm-tasks', 'data-confirm-tasks': '1' }, ...taskSummaryNodes) : null
+      const prefNode = prefChipNodes.length ? h('div', { className: 'mmconfirm-prefRow', 'data-confirm-preferences': '1' }, h('span', null, t('cfPrefsLabel') + ':'), ...prefChipNodes) : null
+      const actionsNode = h('div', { className: 'mmconfirm-actions' },
+        h('button', { type: 'button', className: 'mmconfirm-btn mmconfirm-btnSecondary', 'data-confirm-reject': '1', disabled: Boolean(submitting), onClick: () => decide(false) }, submitting === 'reject' ? t('cfSubmitting') : t('cfReject')),
+        h('button', { type: 'button', className: 'mmconfirm-btn mmconfirm-btnPrimary', 'data-confirm-allow': '1', disabled: Boolean(submitting), onClick: () => decide(true) }, submitting === 'allow' ? t('cfSubmitting') : t('cfAllow')))
+      return h('div', { className: 'mmconfirm-root', 'data-gen-confirm-card': '1', tabIndex: 0, onKeyDown: onRootKeyDown },
+        h('style', null, CONFIRM_CARD_CSS),
+        h('div', { className: 'mmconfirm-topbar' }, h(StateDotNode, { state: 'warning' }), h('span', null, t('cfWaitConfirm')), h('span', { className: 'mmconfirm-actionBadge', 'data-confirm-action': '1' }, badgeText)),
+        h('h3', { className: 'mmconfirm-title', ...(info ? { 'data-confirm-title': '1' } : {}) }, titleText),
+        gridNode,
+        prefNode,
+        loading ? h('p', { className: 'mmconfirm-note' }, t('cfLoadingInfo')) : null,
+        tasksNode,
+        foldSection,
+        !info && !loading && q && q.detail ? h('div', { className: 'mmconfirm-fallbackDetail', 'data-confirm-detail-fallback': '1' }, String(q.detail)) : null,
+        submitErr ? h('p', { className: 'mmconfirm-errTxt', role: 'alert' }, submitErr) : null,
+        actionsNode
+      )
     }
 
     let seatGroupSeq = 0
@@ -3651,6 +3961,23 @@ window.__ModuleLoader__.load({
       extraOptionsLabel: '其他协议参数（JSON 合并）', errExtraOptions: '其他参数必须是合法 JSON 对象',
       noModelsOfKind: '当前类型下还没有模型，点击「新增模型」添加。',
       pageTitle: '媒体生成模型', noProviderInKind: '暂无供应商，先在上方新增。',
+      nativeTitle: '媒体生成', nativeIntro: '在这里管理图像、音频与视频生成的供应商、模型与生成偏好。',
+      tabModels: '模型', tabSettings: '设置', editLabel: '编辑', applyLabel: '应用', savingLabel: '保存中…',
+      credentialMissingLabel: '未配置密钥', modelsListTitle: '模型列表', noModelsShort: '当前类型下暂无模型',
+      kindShortImage: '图像', kindShortAudio: '音频', kindShortVideo: '视频', advancedGroup: '默认请求头与高级设置', modelNameLabel: '显示名称', modelParamsGroup: '模型参数',
+      balanceGroupTitle: '账户余额', balanceRefresh: '刷新', balanceRefreshing: '刷新中…', balanceLoading: '正在查询余额…', balanceLoadFailed: '余额查询暂不可用，请稍后重试', balanceEmpty: '暂无可显示的余额账户', balanceUpdatedPrefix: '更新于', balanceUnavailable: '暂不可用', balanceFootnote: '仅显示提供官方余额查询接口的供应商；小米 MiMo TTS、OpenCode Go 等未提供接口的暂不显示。',
+pricingTitle: '价目表', pricingAdd: '添加单价', pricingEmpty: '尚未配置价目表。添加模型单价后，生成确认卡会显示预估费用；未配置时确认卡会提示你前往供应商获取官方价格后填写。', pricingLoadFailed: '价目表加载失败，请稍后重试', pricingSaveFailed: '价目表保存失败，请检查条目后重试', pricingSaved: '价目表已保存', unitPriceLabel: '单价', unitLabel: '计费单位', currencyLabel: '币种',
+      confirmGroupTitle: '确认与询问', confirmTimeoutLabel: '确认超时时间', timeoutNever: '不超时', secondsUnit: '秒', confirmTimeoutHint: '超时后自动取消本次生成（不提交、不扣额度），并提示模型给出选项卡。', confirmShowCostLabel: '确认卡显示预估费用与价目表提示', confirmShowFullPromptLabel: '确认卡显示完整提示词', confirmShowRefsLabel: '确认卡显示参考素材文件名', confirmHintAfterRejectLabel: '拒绝/超时后提示模型给出选项卡', skipModelsLabel: '免确认模型（免费模型）', skipModelsHint: '逗号或换行分隔；填供应商 ID（如 mimo-tts）或模型 ID 前缀（如 mimo-v2.5-tts）。匹配的模型直接调用、不弹确认卡。默认 mimo-tts, mimo-v2.5-tts：小米 MiMo TTS 免费模型无限调用不确认。',
+unitImage: '张', unitSecond: '秒', unit1kChars: '千字符', unitTrack: '首', unitCall: '次',
+      mmLocaleTag: 'zh', cfPrefsLabel: '用户选择', cfWaitConfirm: '等待确认', cfFallbackBadge: '图像生成', cfCountLabel: '数量', cfCostLabel: '预估费用', cfTimeoutLabel: '超时', cfModelLabel: '模型',
+      cfTitleImage: '生成 {n} 张图片', cfTitleVideo: '生成 {n} 个视频', cfTitleAudio: '生成 {n} 段音频', cfTitleGeneric: '生成 {n} 个作品',
+      cfUnitImage: '张', cfUnitVideo: '个', cfUnitAudio: '段',
+      cfNoPriceTitle: '未配置价目表', cfNoPriceHint: '请前往 设置 → 生成 → 设置 → 价目表 填写单价，或向供应商获取官方价格',
+      cfTimeoutAfter: '{n} 秒内未回复将自动取消（不提交、不扣额度）', cfTimeoutNever: '不超时，将一直等待',
+      cfLoadingInfo: '正在加载确认详情…', cfViewDetail: '查看完整提示词与参数', cfRawJson: '原始调用参数 (JSON)',
+      cfParamsLabel: '调用参数', cfRefsLabel: '参考素材', cfBgNote: '允许后提交后台任务，完成后自动通知，可用 job_kill 取消',
+      cfAllow: '允许执行', cfReject: '拒绝', cfSubmitting: '提交中…', cfSubmitFailed: '提交失败，请重试', cfSizeTag: '尺寸', cfQualityTag: '质量',
+usageTitle: '用量与费用', usageToday: '今日', usageMonth: '本月', usageTotal: '累计', usageEmpty: '暂无用量记录', usageLoadFailed: '用量数据加载失败，请稍后重试', usageCostLabel: '费用', usageCountLabel: '次数', usageCountUnit: '次',
       stepsLabel: '采样步数 steps', cfgLabel: '引导强度 CFG', genAudioOptLabel: '生成音效/配音', stabilityLabel: '稳定性 stability',
     })
     Object.assign(GEN_EN, {
@@ -3668,6 +3995,23 @@ window.__ModuleLoader__.load({
       extraOptionsLabel: 'Extra protocol params (JSON)', errExtraOptions: 'Extra params must be a valid JSON object',
       noModelsOfKind: 'No models of this type yet. Click Add model.',
       pageTitle: 'Media generation models', noProviderInKind: 'No providers yet; add one above.',
+      nativeTitle: 'Media generation', nativeIntro: 'Manage image, audio, and video generation providers, models, and preferences here.',
+      tabModels: 'Models', tabSettings: 'Settings', editLabel: 'Edit', applyLabel: 'Apply', savingLabel: 'Saving…',
+      credentialMissingLabel: 'Missing API key', modelsListTitle: 'Models', noModelsShort: 'No models of this type yet',
+      kindShortImage: 'Image', kindShortAudio: 'Audio', kindShortVideo: 'Video', advancedGroup: 'Default headers & advanced', modelNameLabel: 'Display name', modelParamsGroup: 'Model options',
+      balanceGroupTitle: 'Account balances', balanceRefresh: 'Refresh', balanceRefreshing: 'Refreshing…', balanceLoading: 'Checking balances…', balanceLoadFailed: 'Balance check unavailable; try again later.', balanceEmpty: 'No balances to display yet', balanceUpdatedPrefix: 'Updated', balanceUnavailable: 'Unavailable', balanceFootnote: 'Only providers with an official balance API are shown; Xiaomi MiMo TTS, OpenCode Go, and others without an API are omitted.',
+pricingTitle: 'Price list', pricingAdd: 'Add price', pricingEmpty: 'No prices configured yet. Add model unit prices to show estimated costs on confirmation cards; without them the card prompts you to get official pricing and fill it in.', pricingLoadFailed: 'Could not load price list', pricingSaveFailed: 'Could not save price list; check entries and retry', pricingSaved: 'Price list saved', unitPriceLabel: 'Unit price', unitLabel: 'Billing unit', currencyLabel: 'Currency',
+      confirmGroupTitle: 'Confirmation', confirmTimeoutLabel: 'Confirmation timeout', timeoutNever: 'Never', secondsUnit: 's', confirmTimeoutHint: 'On timeout this generation is cancelled automatically (not submitted, no credits used), and the model is prompted to offer options.', confirmShowCostLabel: 'Show estimated cost and price list hints', confirmShowFullPromptLabel: 'Show full prompt on confirmation card', confirmShowRefsLabel: 'Show reference media file names', confirmHintAfterRejectLabel: 'Prompt model to offer choices after rejection or timeout', skipModelsLabel: 'Models that skip confirmation (free models)', skipModelsHint: 'Comma- or newline-separated provider IDs (e.g. mimo-tts) or model ID prefixes (e.g. mimo-v2.5-tts). Matching models run directly without a confirmation card. Default mimo-tts, mimo-v2.5-tts: Xiaomi MiMo TTS is free and runs without confirmation.',
+unitImage: 'image', unitSecond: 'sec', unit1kChars: '1k chars', unitTrack: 'track', unitCall: 'call',
+      mmLocaleTag: 'en', cfPrefsLabel: 'Your choices', cfWaitConfirm: 'Waiting for confirmation', cfFallbackBadge: 'Image generation', cfCountLabel: 'Count', cfCostLabel: 'Estimated cost', cfTimeoutLabel: 'Timeout', cfModelLabel: 'Model',
+      cfTitleImage: 'Generate {n} images', cfTitleVideo: 'Generate {n} videos', cfTitleAudio: 'Generate {n} audio clips', cfTitleGeneric: 'Generate {n} items',
+      cfUnitImage: '', cfUnitVideo: '', cfUnitAudio: '',
+      cfNoPriceTitle: 'Price list not configured', cfNoPriceHint: 'Go to Settings → Generation → Settings → Price list to fill unit prices, or get official pricing from the provider',
+      cfTimeoutAfter: 'Auto-cancels in {n}s if unanswered (not submitted, no credits used)', cfTimeoutNever: 'No timeout; waits until answered',
+      cfLoadingInfo: 'Loading confirmation details…', cfViewDetail: 'View full prompt & parameters', cfRawJson: 'Raw call parameters (JSON)',
+      cfParamsLabel: 'Parameters', cfRefsLabel: 'References', cfBgNote: 'Once allowed, the job runs in background and notifies you on completion; cancel anytime with job_kill.',
+      cfAllow: 'Allow execution', cfReject: 'Reject', cfSubmitting: 'Submitting…', cfSubmitFailed: 'Submission failed, please retry', cfSizeTag: 'Size', cfQualityTag: 'Quality',
+usageTitle: 'Usage & cost', usageToday: 'Today', usageMonth: 'This month', usageTotal: 'All time', usageEmpty: 'No usage recorded yet', usageLoadFailed: 'Could not load usage data', usageCostLabel: 'Cost', usageCountLabel: 'Count', usageCountUnit: 'calls',
       stepsLabel: 'Steps', cfgLabel: 'CFG scale', genAudioOptLabel: 'Generate audio track', stabilityLabel: 'Stability',
     })
 
@@ -3747,18 +4091,18 @@ window.__ModuleLoader__.load({
         setRows(next)
         props.onChange(headersObjectOf(next.map(r => ({ name: r.key, value: r.value }))))
       }
-      return h('div', { className: 'mmgen-block', style: { gap: 6 }, 'data-kv-editor': props.testId || 'kv' },
+      return h('div', { className: 'mmgen-nat-editor', style: { gap: 6 }, 'data-kv-editor': props.testId || 'kv' },
         ...rows.map((r, idx) => h('div', { key: idx, style: { display: 'flex', gap: 6, alignItems: 'center' }, 'data-kv-row': idx },
           h('input', {
-            className: 'mmgen-input', style: { flex: 1, minWidth: 0 }, value: r.key, placeholder: props.t('headerKeyPlaceholder'),
+            className: 'mmgen-nat-input', style: { flex: 1, minWidth: 0 }, value: r.key, placeholder: props.t('headerKeyPlaceholder'),
             'data-kv-key': idx, onChange: e => emit(rows.map((it, i) => i === idx ? { ...it, key: e.target.value } : it)),
           }),
           h('input', {
-            className: 'mmgen-input', style: { flex: 1, minWidth: 0 }, value: r.value, placeholder: props.t('headerValuePlaceholder'),
+            className: 'mmgen-nat-input', style: { flex: 1, minWidth: 0 }, value: r.value, placeholder: props.t('headerValuePlaceholder'),
             'data-kv-value': idx, onChange: e => emit(rows.map((it, i) => i === idx ? { ...it, value: e.target.value } : it)),
           }),
-          h('button', { type: 'button', className: 'mmgen-btn', 'aria-label': 'Remove header', onClick: () => emit(rows.filter((_, i) => i !== idx)) }, '×'))),
-        h('button', { type: 'button', className: 'mmgen-btn', style: { alignSelf: 'flex-start' }, 'data-add-kv': props.testId || 'kv', onClick: () => setRows(prev => [...prev, { key: '', value: '' }]) }, '+ ' + props.t('addHeader')))
+          h('button', { type: 'button', className: 'mmgen-nat-btnSecondary mmgen-nat-compactBtn', 'aria-label': 'Remove header', onClick: () => emit(rows.filter((_, i) => i !== idx)) }, '×'))),
+        h('button', { type: 'button', className: 'mmgen-nat-btnSecondary mmgen-nat-compactBtn', style: { alignSelf: 'flex-start' }, 'data-add-kv': props.testId || 'kv', onClick: () => setRows(prev => [...prev, { key: '', value: '' }]) }, '+ ' + props.t('addHeader')))
     }
 
     function validateProviderProfileForm(form, allProviders, originalId) {
@@ -3768,6 +4112,23 @@ window.__ModuleLoader__.load({
       else if (!/^[A-Za-z0-9._-]+$/.test(id)) errors.id = 'errIdChars'
       else if ((allProviders || []).some(p => p.id === id && p.id !== originalId)) errors.id = 'errIdDup'
       return errors
+    }
+
+    function kindShortTitle(kind, t) {
+      return kind === 'audio' ? t('kindShortAudio') : kind === 'video' ? t('kindShortVideo') : t('kindShortImage')
+    }
+    function natField(labelText, control, key) {
+      return h('div', { key, className: 'mmgen-nat-field' }, h('label', { className: 'mmgen-nat-label' }, labelText), control)
+    }
+    function NatFold(props) {
+      const [open, setOpen] = React.useState(props.defaultOpen !== false)
+      return h('section', { className: 'mmgen-nat-fold', 'aria-label': props.title },
+        h('div', { className: 'mmgen-nat-foldHead' },
+          h('button', { type: 'button', className: 'mmgen-nat-foldToggle', 'aria-expanded': open, onClick: () => setOpen(v => !v) },
+            h('span', null, props.title),
+            h(ChevronDownNode, { size: 12, className: open ? '' : 'mmgen-nat-chevClosed' })),
+          props.right ? h('span', { className: 'mmgen-nat-tag' }, props.right) : null),
+        h('div', { className: 'mmgen-nat-foldBody', hidden: !open }, props.content !== undefined ? props.content : props.children))
     }
 
     function ProviderForm(props) {
@@ -3820,98 +4181,38 @@ window.__ModuleLoader__.load({
       }
       const hasKey = providerHasKey(p, kind)
       const isTc = p.adapter === 'tencent-tts' || p.protocol === 'tencent-tts'
-      return h('div', { 'data-provider-form': p.id || 'new', style: { display: 'flex', flexDirection: 'column', gap: 10 } },
-        h('div', { className: 'mmgen-formGrid' },
-          h('div', { className: 'mmgen-col' },
-            h('div', { className: 'mmgen-field' },
-              h('label', { className: 'mmgen-label' }, t('fieldId')),
-              h('input', {
-                className: 'mmgen-input', value: form.id, readOnly: !isNew, disabled: !isNew, 'data-field': 'id',
-                'aria-invalid': errors.id ? true : undefined, onChange: e => setF('id', e.target.value),
-              }),
-              errors.id ? h('p', { className: 'mmgen-fieldErr', 'data-field-error': 'id' }, t(errors.id)) : null),
-            h('div', { className: 'mmgen-field' },
-              h('label', { className: 'mmgen-label' }, t('fieldName')),
-              h('input', { className: 'mmgen-input', value: form.name, 'data-field': 'name', onChange: e => setF('name', e.target.value) }))),
-          h('div', { className: 'mmgen-col' },
-            h('div', { className: 'mmgen-field' },
-              h('label', { className: 'mmgen-label' }, t('fieldKey')),
-              h('input', {
-                className: 'mmgen-input', type: 'password', autoComplete: 'new-password', value: form.apiKey,
-                placeholder: hasKey ? t('fieldKeyPlaceholderSet') : t('fieldKeyPlaceholder'),
-                'data-field': 'apiKey', onChange: e => setF('apiKey', e.target.value),
-              }),
-              h('div', { className: 'mmgen-statusRow', 'data-key-dot': hasKey ? 'configured' : 'missing' },
-                h(StateDotNode, { state: hasKey ? 'done' : 'warning' }),
-                h('span', null, hasKey ? t('keyConfiguredText') : t('keyMissingText')))),
-            isTc ? h('div', { className: 'mmgen-field' },
-              h('label', { className: 'mmgen-label' }, t('secretIdLabel')),
-              h('input', { className: 'mmgen-input', type: 'text', value: form.secretId, 'data-field': 'secretId', onChange: e => setF('secretId', e.target.value) }),
-              h('div', { className: 'mmgen-statusRow' }, h(StateDotNode, { state: (p.hasSecretId || p.credentials?.secretId) ? 'done' : 'warning' }))) : null)),
-        h('div', { className: 'mmgen-field' },
-          h('span', { className: 'mmgen-label' }, t('defaultHeadersLabel')),
-          h(KeyValueEditor, { value: defaultHeaders, onChange: setDefaultHeaders, t, testId: 'default-headers' })),
-        h('div', { className: 'mmgen-formActions' },
-          !isNew ? h('div', { className: 'mmgen-formActionsLeft' },
-            h('button', { type: 'button', className: 'mmgen-btn mmgen-btnDanger', 'data-delete-provider': p.id, onClick: () => setConfirmDel(true) }, t('delete')),
-            confirmDel ? h('div', { className: 'mmgen-popover', role: 'dialog', 'aria-label': t('confirmDeleteTitle'), 'data-confirm-popover': 'provider' },
-              h('div', { className: 'mmgen-popTitle' }, t('confirmDeleteTitle')),
-              h('div', { className: 'mmgen-popBody' }, t('confirmDeleteBody')),
-              h('div', { className: 'mmgen-popBtns' },
-                h('button', { type: 'button', className: 'mmgen-btn', onClick: () => setConfirmDel(false) }, t('cancel')),
-                h('button', { type: 'button', className: 'mmgen-btn mmgen-btnDangerSolid', 'data-confirm-delete': p.id, disabled: busy, onClick: onConfirmDelete }, t('confirmDelete')))) : null) : null,
-          h('button', { type: 'button', className: 'mmgen-btn', onClick: props.onCancel }, t('cancel')),
-          h('button', { type: 'button', className: 'mmgen-btn mmgen-btnPrimary', disabled: invalid || busy, 'data-save-provider': '1', onClick: onSave }, t('save'))))
-    }
-
-    function ProviderCard(props) {
-      const { provider: p, expanded, kind, t } = props
-      const count = Array.isArray(p.models) ? p.models.length : 0
-      const dist = modelKindCounts(p, kind)
-      const distText = GEN_KINDS.filter(k => dist[k] > 0).map(k => (k === 'image' ? '图像' : k === 'audio' ? '音频' : '视频') + dist[k]).join('/')
-      const hasKey = providerHasKey(p, kind)
-      const summary = (p.name || p.id) + ' · ' + count + ' 个模型' + (distText ? '（' + distText + '）' : '') + ' '
-      return h('div', { className: 'mmgen-card', 'data-provider-card': p.id },
-        h('button', {
-          type: 'button', className: 'mmgen-provRow', 'aria-expanded': expanded, 'data-provider-row': p.id,
-          title: t('editHint'), onClick: props.onToggle,
-        },
-        h('span', { className: 'mmgen-provSummary', 'data-provider-summary': p.id }, summary),
-        h('span', { className: 'mmgen-statusRow', 'data-key-dot': hasKey ? 'configured' : 'missing' },
-          h(StateDotNode, { state: hasKey ? 'done' : 'warning' })),
-        h(ChevronDownNode, { className: 'mmgen-kindIcon' })),
-        expanded ? h('div', { className: 'mmgen-formPad' },
-          h(ProviderForm, {
-            kind, provider: p, isNew: false, allProviders: props.allProviders, store: props.store,
-            t, onFeedback: props.onFeedback, onSaved: props.onSaved, onDeleted: props.onDeleted, onCancel: props.onToggle,
-          })) : null)
-    }
-
-    function ProviderManagerBlock(props) {
-      const { kind, section, store, t } = props
-      const [expandedId, setExpandedId] = React.useState(null)
-      const [adding, setAdding] = React.useState(false)
-      const providers = section.providers || []
-      return h('div', { className: 'mmgen-block', 'data-gen-block': 'providers' },
-        h('div', { className: 'mmgen-groupHead' },
-          h('div', { className: 'mmgen-secGroupTitle' }, t('providerGroup')),
-          h('button', { type: 'button', className: 'mmgen-btn', 'data-add-provider': '1', onClick: () => { setAdding(true); setExpandedId(null) } }, '+ ' + t('addProvider'))),
-        adding ? h('div', { className: 'mmgen-card' },
-          h('div', { className: 'mmgen-formPad', style: { borderTop: 0 } },
-            h(ProviderForm, {
-              kind, provider: null, isNew: true, allProviders: providers, store, t,
-              onFeedback: props.onFeedback,
-              onSaved: id => { setAdding(false); setExpandedId(id) },
-              onCancel: () => setAdding(false),
-            }))) : null,
-        ...providers.map(p => h(ProviderCard, {
-          key: p.id, provider: p, kind, t, store, allProviders: providers,
-          expanded: !adding && expandedId === p.id,
-          onToggle: () => setExpandedId(prev => prev === p.id ? null : p.id),
-          onFeedback: props.onFeedback,
-          onSaved: id => setExpandedId(id),
-          onDeleted: () => setExpandedId(null),
-        })))
+      const idInput = h('input', {
+        className: 'mmgen-nat-input', value: form.id, readOnly: !isNew, disabled: !isNew, 'data-field': 'id',
+        'aria-label': t('fieldId'), 'aria-invalid': errors.id ? true : undefined, onChange: e => setF('id', e.target.value),
+      })
+      const idField = h('div', { className: 'mmgen-nat-field' }, h('label', { className: 'mmgen-nat-label' }, t('fieldId')), idInput,
+        errors.id ? h('p', { className: 'mmgen-nat-error', 'data-field-error': 'id' }, t(errors.id)) : null)
+      return h('div', { 'data-provider-form': p.id || 'new', className: 'mmgen-nat-editor' },
+        h('div', { className: 'mmgen-nat-pair' },
+          idField,
+          natField(t('fieldName'), h('input', { className: 'mmgen-nat-input', value: form.name, 'data-field': 'name', 'aria-label': t('fieldName'), onChange: e => setF('name', e.target.value) }))),
+        h('div', { className: 'mmgen-nat-field' },
+          h('label', { className: 'mmgen-nat-label' }, t('fieldKey')),
+          h('input', {
+            className: 'mmgen-nat-input', type: 'password', autoComplete: 'new-password', value: form.apiKey,
+            placeholder: hasKey ? t('fieldKeyPlaceholderSet') : t('fieldKeyPlaceholder'),
+            'data-field': 'apiKey', 'aria-label': t('fieldKey'), onChange: e => setF('apiKey', e.target.value),
+          }),
+          h('div', { className: 'mmgen-nat-credRow', 'data-key-dot': hasKey ? 'configured' : 'missing' },
+            h('span', { className: 'mmgen-nat-dot ' + (hasKey ? 'mmgen-nat-dotOk' : 'mmgen-nat-dotMiss'), 'aria-hidden': true }),
+            h('span', { style: hasKey ? undefined : { color: 'var(--dsw-alias-state-error-primary)' } }, hasKey ? t('keyConfiguredText') : t('credentialMissingLabel')))),
+        isTc ? natField(t('secretIdLabel'), h('input', { className: 'mmgen-nat-input', type: 'text', value: form.secretId, 'data-field': 'secretId', onChange: e => setF('secretId', e.target.value) })) : null,
+        natField(t('defaultHeadersLabel'), h(KeyValueEditor, { value: defaultHeaders, onChange: setDefaultHeaders, t, testId: 'default-headers' })),
+        h('div', { className: 'mmgen-nat-footer', 'data-editor-footer': 'provider' },
+          h('div', { className: 'mmgen-nat-footLeft' },
+            !isNew ? h('button', { type: 'button', className: 'mmgen-nat-btnDanger', 'data-delete-provider': p.id, disabled: busy, onClick: () => setConfirmDel(true) }, t('delete')) : null,
+            confirmDel ? h('div', { className: 'mmgen-nat-confirmBar', 'data-confirm-popover': 'provider', role: 'alertdialog', 'aria-label': t('confirmDeleteTitle') },
+              h('span', null, t('confirmDeleteBody')),
+              h('button', { type: 'button', className: 'mmgen-nat-btnSecondary mmgen-nat-compactBtn', onClick: () => setConfirmDel(false) }, t('cancel')),
+              h('button', { type: 'button', className: 'mmgen-nat-btnPrimary mmgen-nat-compactBtn', 'data-confirm-delete': p.id, disabled: busy, onClick: onConfirmDelete }, t('confirmDelete'))) : null),
+          h('div', { className: 'mmgen-nat-actions' },
+            h('button', { type: 'button', className: 'mmgen-nat-btnSecondary', 'data-cancel-provider': '1', disabled: busy, onClick: props.onCancel }, t('cancel')),
+            h('button', { type: 'button', className: 'mmgen-nat-btnPrimary', disabled: invalid || busy, 'data-save-provider': '1', 'data-apply-provider': '1', onClick: onSave }, busy ? t('savingLabel') : t('applyLabel')))))
     }
 
     function ModelCardForm(props) {
@@ -3919,6 +4220,7 @@ window.__ModuleLoader__.load({
       const init = modelEntry || { id: '', adapter: '', baseUrl: '', headers: {}, options: {}, promptPresetId: '', promptOptimization: true, customFormat: false }
       const [customFormat, setCustomFormat] = React.useState(init.customFormat === true)
       const [modelId, setModelId] = React.useState(init.id || '')
+      const [modelName, setModelName] = React.useState(init.name || '')
       const [adapter, setAdapter] = React.useState(init.adapter || provider.adapter || provider.protocol || '')
       const [baseUrl, setBaseUrl] = React.useState(init.baseUrl || provider.baseUrl || '')
       const [headers, setHeaders] = React.useState(() => headersObjectOf(init.headers))
@@ -3958,7 +4260,7 @@ window.__ModuleLoader__.load({
         const sec = sectionOf(store.getSnapshot().config, kind)
         const nextModelObj = {
           ...normalizeModelEntry(init, kind, provider),
-          id: modelId.trim(), model: modelId.trim(), name: modelEntry?.name || modelId.trim(), kind,
+          id: modelId.trim(), model: modelId.trim(), name: String(modelName || '').trim() || modelId.trim(), kind,
           customFormat: Boolean(customFormat),
           adapter: customFormat ? adapter.trim() : (modelEntry?.adapter || defFmt.adapter || adapter.trim()),
           baseUrl: customFormat ? baseUrl.trim() : (modelEntry?.baseUrl || ''),
@@ -3990,7 +4292,7 @@ window.__ModuleLoader__.load({
 
       const paramControl = field => {
         if (field.type === 'select') {
-          return h('select', { className: 'mmgen-select', 'data-opt-field': field.key, value: options[field.key] === undefined ? '' : String(options[field.key]), onChange: e => setOpt(field.key, e.target.value) },
+          return h('select', { className: 'mmgen-nat-input mmgen-nat-select', 'data-opt-field': field.key, value: options[field.key] === undefined ? '' : String(options[field.key]), onChange: e => setOpt(field.key, e.target.value) },
             h('option', { value: '' }, '—'),
             ...field.options.map(([v, lbl]) => h('option', { key: v, value: v }, lbl)))
         }
@@ -3998,10 +4300,10 @@ window.__ModuleLoader__.load({
           return h('input', { type: 'checkbox', checked: options[field.key] === true, 'data-opt-field': field.key, onChange: e => setOpt(field.key, e.target.checked) })
         }
         if (field.type === 'textarea') {
-          return h('textarea', { className: 'mmgen-textarea', rows: 3, 'data-opt-field': field.key, value: options[field.key] || '', onChange: e => setOpt(field.key, e.target.value) })
+          return h('textarea', { className: 'mmgen-nat-textarea', rows: 3, 'data-opt-field': field.key, value: options[field.key] || '', onChange: e => setOpt(field.key, e.target.value) })
         }
         return h('input', {
-          className: 'mmgen-input', type: field.type === 'number' ? 'number' : 'text', min: field.min, max: field.max, step: field.step,
+          className: 'mmgen-nat-input', type: field.type === 'number' ? 'number' : 'text', min: field.min, max: field.max, step: field.step,
           placeholder: field.placeholder || '', 'data-opt-field': field.key,
           value: options[field.key] !== undefined && options[field.key] !== null ? String(options[field.key]) : '',
           onChange: e => setOpt(field.key, field.type === 'number' ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value),
@@ -4009,71 +4311,179 @@ window.__ModuleLoader__.load({
       }
       const formatChildren = customFormat
         ? [
-            h('div', { key: 'adapter', className: 'mmgen-field' },
-              h('label', { className: 'mmgen-label' }, t('adapterSelectLabel')),
-              h('select', { className: 'mmgen-select', value: adapter || 'custom', 'data-field': 'modelAdapter', onChange: e => setAdapter(e.target.value) },
-                ...choices.map(c => h('option', { key: c, value: c }, c)))),
-            h('div', { key: 'url', className: 'mmgen-field' },
-              h('label', { className: 'mmgen-label' }, t('baseUrlLabel')),
-              h('input', { className: 'mmgen-input', value: baseUrl, placeholder: 'https://…', 'data-field': 'modelBaseUrl', 'aria-invalid': baseUrlOk ? undefined : true, onChange: e => setBaseUrl(e.target.value) }),
-              !baseUrlOk ? h('p', { className: 'mmgen-fieldErr', 'data-field-error': 'modelBaseUrl' }, t('errBaseUrl')) : null),
-            h('div', { key: 'hdr', className: 'mmgen-field' },
-              h('span', { className: 'mmgen-label' }, t('headersLabel')),
-              h(KeyValueEditor, { value: headers, onChange: setHeaders, t, testId: 'model-headers' })),
+            natField(t('adapterSelectLabel'), h('select', { className: 'mmgen-nat-input mmgen-nat-select', value: adapter || 'custom', 'data-field': 'modelAdapter', onChange: e => setAdapter(e.target.value) },
+              ...choices.map(c => h('option', { key: c, value: c }, c))), 'adapter'),
+            h('div', { key: 'url', className: 'mmgen-nat-field' },
+              h('label', { className: 'mmgen-nat-label' }, t('baseUrlLabel')),
+              h('input', { className: 'mmgen-nat-input', value: baseUrl, placeholder: 'https://…', 'data-field': 'modelBaseUrl', 'aria-invalid': baseUrlOk ? undefined : true, onChange: e => setBaseUrl(e.target.value) }),
+              !baseUrlOk ? h('p', { className: 'mmgen-nat-error', 'data-field-error': 'modelBaseUrl' }, t('errBaseUrl')) : null),
+            natField(t('headersLabel'), h(KeyValueEditor, { value: headers, onChange: setHeaders, t, testId: 'model-headers' }), 'hdr'),
           ]
-        : [h('div', { key: 'inherit', className: 'mmgen-guideBox', 'data-format-inherit-summary': '1' },
+        : [h('p', { key: 'inherit', className: 'mmgen-nat-inherit', 'data-format-inherit-summary': '1' },
             t('useProviderDefaultFormat', { adapter: defFmt.adapter || '—', host: defFmt.host }))]
 
-      const modelIdField = h('div', { className: 'mmgen-field' },
-        h('label', { className: 'mmgen-label' }, t('modelIdLabel')),
-        h('input', { className: 'mmgen-input', value: modelId, 'data-field': 'modelId', 'aria-invalid': !idOk ? true : undefined, onChange: e => setModelId(e.target.value) }))
-
-      return h('div', { 'data-model-form': (provider.id || '') + '/' + (modelEntry ? modelEntry.id : 'new'), 'data-custom-format': customFormat ? '1' : '0', style: { display: 'flex', flexDirection: 'column', gap: 10 } },
-        modelIdField,
+      return h('div', { 'data-model-form': (provider.id || '') + '/' + (modelEntry ? modelEntry.id : 'new'), 'data-custom-format': customFormat ? '1' : '0', className: 'mmgen-nat-editor' },
+        h('div', { className: 'mmgen-nat-pair' },
+          natField(t('modelNameLabel'), h('input', { className: 'mmgen-nat-input', value: modelName, placeholder: modelId || t('modelIdLabel'), 'data-field': 'modelDisplayName', onChange: e => setModelName(e.target.value) }), 'mname'),
+          natField(t('modelIdLabel'), h('input', { className: 'mmgen-nat-input', value: modelId, 'data-field': 'modelId', 'aria-invalid': !idOk ? true : undefined, onChange: e => setModelId(e.target.value) }), 'mid')),
         h(SwitchControl, { checked: customFormat, label: t('customFormatLabel'), hint: t('customFormatHint'), testId: 'model-customFormat', onChange: onToggleCustomFormat }),
         ...formatChildren,
-        h('div', { className: 'mmgen-formGrid', 'data-model-params': kind },
-          ...paramFields.map(f => f.type === 'switch'
-            ? h('label', { key: f.key, className: 'mmgen-paramSwitch' }, paramControl(f), h('span', null, t(f.labelKey)))
-            : h('div', { key: f.key, className: 'mmgen-field' }, h('label', { className: 'mmgen-label' }, t(f.labelKey)), paramControl(f)))),
-        h('div', { className: 'mmgen-field' },
-          h('label', { className: 'mmgen-label' }, t('extraOptionsLabel')),
-          h('textarea', {
-            className: 'mmgen-textarea', rows: 2, value: extraJson, 'data-field': 'extraOptions',
-            onChange: e => {
-              setExtraJson(e.target.value)
-              if (!e.target.value.trim()) setExtraErr(false)
-              else { try { const v = JSON.parse(e.target.value); setExtraErr(!v || typeof v !== 'object' || Array.isArray(v)) } catch { setExtraErr(true) } }
-            },
-          }),
-          extraErr ? h('p', { className: 'mmgen-fieldErr' }, t('errExtraOptions')) : null),
-        h('div', { className: 'mmgen-card', style: { padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }, 'data-model-prompt-settings': '1' },
-          h('div', { className: 'mmgen-secGroupTitle' }, t('promptSettingsLabel')),
-          h('div', { className: 'mmgen-field' },
-            h('label', { className: 'mmgen-label' }, t('presetLabel')),
-            h('select', { className: 'mmgen-select', value: presetId, 'data-model-preset-select': '1', onChange: e => setPresetId(e.target.value) },
-              h('option', { value: '' }, t('noPreset')),
-              ...presets.map(pr => h('option', { key: pr.id, value: pr.id }, pr.name || pr.id)))),
+        h('div', { className: 'mmgen-nat-fold' },
+          h('div', { className: 'mmgen-nat-foldTitle' }, t('modelParamsGroup')),
+          h('div', { className: 'mmgen-nat-pair', 'data-model-params': kind },
+            ...paramFields.map(f => f.type === 'switch'
+              ? h('label', { key: f.key, className: 'mmgen-nat-paramSwitch' }, paramControl(f), h('span', null, t(f.labelKey)))
+              : natField(t(f.labelKey), paramControl(f), f.key))),
+          h('div', { className: 'mmgen-nat-field' },
+            h('label', { className: 'mmgen-nat-label' }, t('extraOptionsLabel')),
+            h('textarea', {
+              className: 'mmgen-nat-textarea', rows: 2, value: extraJson, 'data-field': 'extraOptions',
+              onChange: e => {
+                setExtraJson(e.target.value)
+                if (!e.target.value.trim()) setExtraErr(false)
+                else { try { const v = JSON.parse(e.target.value); setExtraErr(!v || typeof v !== 'object' || Array.isArray(v)) } catch { setExtraErr(true) } }
+              },
+            }),
+            extraErr ? h('p', { className: 'mmgen-nat-error' }, t('errExtraOptions')) : null)),
+        h('div', { className: 'mmgen-nat-fold', 'data-model-prompt-settings': '1' },
+          h('div', { className: 'mmgen-nat-foldTitle' }, t('promptSettingsLabel')),
+          natField(t('presetLabel'), h('select', { className: 'mmgen-nat-input mmgen-nat-select', value: presetId, 'data-model-preset-select': '1', onChange: e => setPresetId(e.target.value) },
+            h('option', { value: '' }, t('noPreset')),
+            ...presets.map(pr => h('option', { key: pr.id, value: pr.id }, pr.name || pr.id)))),
           h(SwitchControl, { checked: promptOpt, label: t('promptOptLabel'), testId: 'model-promptOptimization', onChange: setPromptOpt })),
-        h('div', { className: 'mmgen-formActions' },
-          !isNew ? h('div', { className: 'mmgen-formActionsLeft' },
-            h('button', { type: 'button', className: 'mmgen-btn mmgen-btnDanger', 'data-delete-model': modelEntry?.id, disabled: busy, onClick: onDeleteModel }, t('delete'))) : null,
-          h('button', { type: 'button', className: 'mmgen-btn mmgen-btnPrimary', disabled: invalid || busy, 'data-save-model': '1', onClick: onSave }, t('save'))))
+        h('div', { className: 'mmgen-nat-footer', 'data-editor-footer': 'model' },
+          h('div', { className: 'mmgen-nat-footLeft' },
+            !isNew ? h('button', { type: 'button', className: 'mmgen-nat-btnDanger', 'data-delete-model': modelEntry?.id, disabled: busy, onClick: onDeleteModel }, t('delete')) : null),
+          h('div', { className: 'mmgen-nat-actions' },
+            h('button', { type: 'button', className: 'mmgen-nat-btnSecondary', 'data-cancel-model': '1', disabled: busy, onClick: props.onCancel }, t('cancel')),
+            h('button', { type: 'button', className: 'mmgen-nat-btnPrimary', disabled: invalid || busy, 'data-save-model': '1', 'data-apply-model': '1', onClick: onSave }, busy ? t('savingLabel') : t('applyLabel')))))
     }
 
     function ModelCard(props) {
       const { entry, provider, kind, t, expanded, onToggle } = props
-      const summary = entry.id + ' · ' + (entry.adapter || provider.adapter || provider.protocol || '继承默认')
-      return h('div', { className: 'mmgen-card', 'data-model-card': entry.id, 'data-model-kind': kind },
-        h('button', { type: 'button', className: 'mmgen-provRow', 'aria-expanded': expanded, 'data-model-row': provider.id + '/' + entry.id, onClick: onToggle },
-          h('span', { className: 'mmgen-provSummary' }, summary),
-          h('span', { className: 'mmgen-rightVal' }, provider.name || provider.id),
-          h(ChevronDownNode, { className: 'mmgen-kindIcon' })),
-        expanded ? h('div', { className: 'mmgen-formPad' },
-          h(ModelCardForm, {
-            kind, provider, modelEntry: entry, isNew: false, t: props.t, store: props.store,
-            onFeedback: props.onFeedback, onSaved: props.onSaved, onDeleted: props.onDeleted,
-          })) : null)
+      const key = provider.id + '/' + entry.id
+      const summaryRow = h('div', { className: 'mmgen-nat-modelRow' },
+        h('div', { className: 'mmgen-nat-modelSummary', 'data-model-row': key, onClick: onToggle },
+          h('span', { className: 'mmgen-nat-modelSummaryId' }, entry.id),
+          entry.name && entry.name !== entry.id ? h('span', { className: 'mmgen-nat-modelSummaryName' }, entry.name) : null,
+          h('span', { className: 'mmgen-nat-tag' }, entry.adapter || provider.adapter || provider.protocol || kindShortTitle(kind, t))),
+        !expanded ? h('button', { type: 'button', className: 'mmgen-nat-btnSecondary', 'data-model-edit': key, onClick: () => onToggle && onToggle() }, t('editLabel')) : null)
+      return h('div', { className: 'mmgen-nat-modelEntry', 'data-model-card': entry.id, 'data-model-kind': kind },
+        summaryRow,
+        expanded ? h(ModelCardForm, {
+          kind, provider, modelEntry: entry, isNew: false, t, store: props.store,
+          onFeedback: props.onFeedback, onSaved: props.onSaved, onDeleted: props.onDeleted, onCancel: onToggle,
+        }) : null)
+    }
+
+    function ProviderCard(props) {
+      const { provider: p, expanded, kind, t } = props
+      const [editingModelKey, setEditingModelKey] = React.useState(null)
+      const [confirmRowDel, setConfirmRowDel] = React.useState(false)
+      const [delBusy, setDelBusy] = React.useState(false)
+      const count = Array.isArray(p.models) ? p.models.length : 0
+      const dist = modelKindCounts(p, kind)
+      const distText = GEN_KINDS.filter(k => dist[k] > 0).map(k => kindShortTitle(k, t) + dist[k]).join('/')
+      const hasKey = providerHasKey(p, kind)
+      const entries = modelsForProviderKind(p, kind)
+
+      const onRowConfirmDelete = async () => {
+        if (delBusy) return
+        setDelBusy(true)
+        const sec = sectionOf(props.store.getSnapshot().config, kind)
+        const providers = (sec.providers || []).filter(x => x.id !== p.id)
+        const nextActive = sec.active?.providerId === p.id ? { providerId: '', model: '' } : sec.active
+        const res = await props.store.putSection(kind, { ...sec, providers, active: nextActive })
+        setDelBusy(false)
+        setConfirmRowDel(false)
+        if (props.onFeedback) props.onFeedback(res)
+        if (res.ok && props.onDeleted) props.onDeleted(p.id)
+      }
+
+      const modelNodes = entries.map(entry => {
+        const k = p.id + '/' + entry.id
+        return h(ModelCard, {
+          key: k, provider: p, entry, kind, t, store: props.store,
+          expanded: editingModelKey === k,
+          onToggle: () => setEditingModelKey(prev => prev === k ? null : k),
+          onFeedback: props.onFeedback,
+          onSaved: () => setEditingModelKey(null),
+          onDeleted: () => setEditingModelKey(null),
+        })
+      })
+      const addingModel = editingModelKey === '__new__'
+      return h('div', { className: 'mmgen-nat-rowCard' + (expanded ? ' mmgen-nat-rowCardOpen' : ''), 'data-provider-card': p.id, 'data-editing': expanded ? '1' : '0' },
+        h('div', { className: 'mmgen-nat-rowHead', 'data-provider-row': p.id },
+          h('div', { className: 'mmgen-nat-rowIdentity', 'data-provider-summary': p.id },
+            h('span', { className: 'mmgen-nat-rowName' }, p.name || p.id),
+            h('span', { className: 'mmgen-nat-route' }, p.id),
+            h('span', { className: 'mmgen-nat-tag' }, t('modelsCount', { n: count })),
+            distText ? h('span', { className: 'mmgen-nat-tag' }, distText) : null),
+          h('span', { className: hasKey ? 'mmgen-nat-credRow' : 'mmgen-nat-missing', 'data-key-dot': hasKey ? 'configured' : 'missing' },
+            h('span', { className: 'mmgen-nat-dot ' + (hasKey ? 'mmgen-nat-dotOk' : 'mmgen-nat-dotMiss'), 'aria-hidden': true }),
+            !hasKey ? h('span', null, t('credentialMissingLabel')) : null),
+          !expanded ? h('div', { className: 'mmgen-nat-rowActions' },
+            h('button', { type: 'button', className: 'mmgen-nat-btnSecondary', 'data-provider-edit': p.id, onClick: () => props.onToggle && props.onToggle() }, t('editLabel')),
+            h('button', { type: 'button', className: 'mmgen-nat-btnDanger', 'data-provider-delete': p.id, onClick: () => setConfirmRowDel(true) }, t('delete'))) : null),
+        confirmRowDel && !expanded ? h('div', { className: 'mmgen-nat-confirmBar', 'data-provider-delete-confirm': p.id },
+          h('span', null, t('confirmDeleteBody')),
+          h('button', { type: 'button', className: 'mmgen-nat-btnSecondary mmgen-nat-compactBtn', onClick: () => setConfirmRowDel(false) }, t('cancel')),
+          h('button', { type: 'button', className: 'mmgen-nat-btnPrimary mmgen-nat-compactBtn', 'data-confirm-delete-row': p.id, disabled: delBusy, onClick: onRowConfirmDelete }, t('confirmDelete'))) : null,
+        expanded ? h(ProviderForm, {
+          kind, provider: p, isNew: false, allProviders: props.allProviders, store: props.store,
+          t, onFeedback: props.onFeedback,
+          onSaved: id => { if (props.onSaved) props.onSaved(id); if (props.onClose) props.onClose() },
+          onDeleted: id => { if (props.onDeleted) props.onDeleted(id); if (props.onClose) props.onClose() },
+          onCancel: () => { if (props.onClose) props.onClose() },
+        }) : null,
+        h('div', { className: 'mmgen-nat-cardModels' },
+          h('div', { className: 'mmgen-nat-subHead' },
+            h('span', { className: 'mmgen-nat-foldTitle' }, t('modelsListTitle')),
+            h('span', { className: 'mmgen-nat-tag' }, kindShortTitle(kind, t))),
+          h('div', { className: 'mmgen-nat-modelList' },
+            ...modelNodes,
+            addingModel ? h('div', { className: 'mmgen-nat-fold' },
+              h('div', { className: 'mmgen-nat-foldTitle' }, t('addModel')),
+              h(ModelCardForm, {
+                key: 'new-model-' + p.id + '-' + kind,
+                kind, provider: p,
+                modelEntry: { id: '', adapter: p.adapter || p.protocol || '', baseUrl: p.baseUrl || '', headers: {}, options: {}, promptPresetId: '', promptOptimization: true, customFormat: false },
+                isNew: true, t, store: props.store, onFeedback: props.onFeedback,
+                onSaved: () => setEditingModelKey(null), onCancel: () => setEditingModelKey(null),
+              })) : null,
+            entries.length === 0 && !addingModel ? h('p', { className: 'mmgen-nat-modelEmpty' }, t('noModelsShort')) : null,
+            h('div', null, h('button', { type: 'button', className: 'mmgen-nat-addModelBtn', 'data-add-model': '1', 'data-add-model-for': p.id, onClick: () => setEditingModelKey(prev => prev === '__new__' ? null : '__new__') }, '+ ' + t('addModel')))))
+      )
+    }
+
+    function ProviderManagerBlock(props) {
+      const { kind, section, store, t } = props
+      const [expandedId, setExpandedId] = React.useState(null)
+      const [adding, setAdding] = React.useState(false)
+      const providers = section.providers || []
+      return h('div', { className: 'mmgen-nat-block', 'data-gen-block': 'providers' },
+        h('div', { className: 'mmgen-nat-subHead' },
+          h('h3', { className: 'mmgen-nat-blockTitle' }, t('providerGroup'))),
+        adding ? h('div', { className: 'mmgen-nat-addCard', 'data-add-provider-card': '1' },
+          h('div', { className: 'mmgen-nat-foldTitle' }, t('addProvider')),
+          h(ProviderForm, {
+            kind, provider: null, isNew: true, allProviders: providers, store, t,
+            onFeedback: props.onFeedback,
+            onSaved: () => { setAdding(false); setExpandedId(null) },
+            onCancel: () => setAdding(false),
+          })) : null,
+        h('div', { className: 'mmgen-nat-rows' },
+          ...providers.map(p => h(ProviderCard, {
+            key: p.id, provider: p, kind, t, store, allProviders: providers,
+            expanded: !adding && expandedId === p.id,
+            onToggle: () => setExpandedId(prev => prev === p.id ? null : p.id),
+            onClose: () => setExpandedId(null),
+            onFeedback: props.onFeedback,
+            onSaved: () => setExpandedId(null),
+            onDeleted: () => setExpandedId(null),
+          }))),
+        h('div', { className: 'mmgen-nat-addActions' },
+          h('button', { type: 'button', className: 'mmgen-nat-addButton', 'data-add-provider': '1', onClick: () => { setAdding(v => !v); setExpandedId(null) } }, '+ ' + t('addProvider'))))
     }
 
     function ModelProfilesBlock(props) {
@@ -4084,42 +4494,40 @@ window.__ModuleLoader__.load({
       const providers = section.providers || []
       const pairs = []
       for (const p of providers) for (const entry of modelsForProviderKind(p, kind)) pairs.push({ provider: p, entry })
-      return h('div', { className: 'mmgen-block', 'data-gen-block': 'models' },
-        h('div', { className: 'mmgen-groupHead' },
-          h('div', { className: 'mmgen-secGroupTitle' }, t('modelsGroup') + ' · ' + t(kindTitleKey(kind))),
-          h('button', { type: 'button', className: 'mmgen-btn', 'data-add-model': '1', onClick: () => {
+      return h('div', { className: 'mmgen-nat-block', 'data-gen-block': 'models' },
+        h('div', { className: 'mmgen-nat-subHead' },
+          h('div', { className: 'mmgen-nat-foldTitle' }, t('modelsGroup') + ' · ' + kindShortTitle(kind, t)),
+          h('button', { type: 'button', className: 'mmgen-nat-addModelBtn', 'data-add-model': '1', onClick: () => {
             const firstP = providers.find(p => p.id === targetProviderId) || providers[0]
             setTargetProviderId(firstP ? firstP.id : '')
             setExpandedKey(null)
             setAdding(true)
           } }, '+ ' + t('addModel'))),
-        adding ? h('div', { className: 'mmgen-card' },
-          h('div', { className: 'mmgen-formPad', style: { borderTop: 0, display: 'flex', flexDirection: 'column', gap: 8 } },
-            h('div', { className: 'mmgen-field' },
-              h('label', { className: 'mmgen-label' }, t('providerLabel')),
-              h('select', { className: 'mmgen-select', value: targetProviderId, 'data-new-model-provider': '1', onChange: e => setTargetProviderId(e.target.value) },
-                ...providers.map(p => h('option', { key: p.id, value: p.id }, p.name || p.id)))),
-            providers.length > 0
-              ? h(ModelCardForm, {
-                  key: 'new-model-' + targetProviderId,
-                  kind, provider: providers.find(p => p.id === targetProviderId) || providers[0],
-                  modelEntry: { id: '', adapter: '', baseUrl: (providers.find(p => p.id === targetProviderId) || providers[0])?.baseUrl || '', headers: {}, options: {}, promptPresetId: '', promptOptimization: true, customFormat: false },
-                  isNew: true, t, store, onFeedback: props.onFeedback,
-                  onSaved: () => { setAdding(false) },
-                })
-              : h('p', { className: 'mmgen-fieldErr' }, t('noProviderInKind')))) : null,
-        pairs.length === 0 && !adding ? h('div', { className: 'mmgen-statusRow' }, t('noModelsOfKind')) : null,
-        ...pairs.map(({ provider, entry }) => {
-          const k = provider.id + '/' + entry.id
-          return h(ModelCard, {
-            key: k, provider, entry, kind, t, store,
-            expanded: expandedKey === k,
-            onToggle: () => setExpandedKey(prev => prev === k ? null : k),
-            onFeedback: props.onFeedback,
-            onSaved: id => setExpandedKey(provider.id + '/' + id),
-            onDeleted: () => setExpandedKey(null),
-          })
-        }))
+        adding ? h('div', { className: 'mmgen-nat-addCard' },
+          natField(t('providerLabel'), h('select', { className: 'mmgen-nat-input mmgen-nat-select', value: targetProviderId, 'data-new-model-provider': '1', onChange: e => setTargetProviderId(e.target.value) },
+            ...providers.map(p => h('option', { key: p.id, value: p.id }, p.name || p.id)))),
+          providers.length > 0
+            ? h(ModelCardForm, {
+                key: 'new-model-' + targetProviderId,
+                kind, provider: providers.find(p => p.id === targetProviderId) || providers[0],
+                modelEntry: { id: '', adapter: '', baseUrl: (providers.find(p => p.id === targetProviderId) || providers[0])?.baseUrl || '', headers: {}, options: {}, promptPresetId: '', promptOptimization: true, customFormat: false },
+                isNew: true, t, store, onFeedback: props.onFeedback,
+                onSaved: () => setAdding(false), onCancel: () => setAdding(false),
+              })
+            : h('p', { className: 'mmgen-nat-error' }, t('noProviderInKind'))) : null,
+        pairs.length === 0 && !adding ? h('p', { className: 'mmgen-nat-modelEmpty' }, t('noModelsShort')) : null,
+        h('div', { className: 'mmgen-nat-modelList' },
+          ...pairs.map(({ provider, entry }) => {
+            const k = provider.id + '/' + entry.id
+            return h(ModelCard, {
+              key: k, provider, entry, kind, t, store,
+              expanded: expandedKey === k,
+              onToggle: () => setExpandedKey(prev => prev === k ? null : k),
+              onFeedback: props.onFeedback,
+              onSaved: () => setExpandedKey(null),
+              onDeleted: () => setExpandedKey(null),
+            })
+          })))
     }
 
     function PresetLibraryBlock(props) {
@@ -4158,32 +4566,30 @@ window.__ModuleLoader__.load({
         const res = await store.putSection('image', { ...img, defaults: nextDefaults })
         if (typeof props.onFeedback === 'function') props.onFeedback(res)
       }
-      return h('div', { className: 'mmgen-block', 'data-gen-block': 'prompt' },
-        h('div', { className: 'mmgen-secGroupTitle' }, t('promptGroup')),
-        h('div', { className: 'mmgen-groupTitle', style: { padding: '0 0 2px' } }, t('promptPresetsLabel')),
-        draft.map((item, idx) => {
-          const hasSlot = String(item.content || '').includes('{prompt}')
-          return h('div', { key: item.id, className: 'mmgen-presetItem', 'data-preset-item': item.id },
-            h('div', { className: 'mmgen-presetHead' },
-              h('input', {
-                className: 'mmgen-input', style: { flex: 1, minWidth: 0 }, value: item.name, placeholder: t('presetNamePlaceholder'),
-                'aria-label': t('presetNamePlaceholder'), 'aria-invalid': !String(item.name || '').trim() ? true : undefined,
-                'data-preset-name': item.id, onChange: e => updateItem(idx, { name: e.target.value }),
-              }),
-              h('span', { className: 'mmgen-slotTag', 'data-has-slot': hasSlot ? 'true' : 'false' }, hasSlot ? t('slotBadge') : t('fixedTemplateBadge')),
-              h('button', { type: 'button', className: 'mmgen-btn mmgen-btnDanger', onClick: () => removeItem(idx) }, t('delete'))),
-            !String(item.name || '').trim() ? h('p', { className: 'mmgen-fieldErr' }, t('errPresetName')) : null,
-            h('textarea', {
-              className: 'mmgen-textarea', rows: 3, value: item.content, 'data-preset-content': item.id,
-              onChange: e => updateItem(idx, { content: e.target.value }),
+      const presetItems = draft.map((item, idx) => {
+        const hasSlot = String(item.content || '').includes('{prompt}')
+        return h('div', { key: item.id, className: 'mmgen-nat-presetItem', 'data-preset-item': item.id },
+          h('div', { className: 'mmgen-nat-presetHead' },
+            h('input', {
+              className: 'mmgen-nat-input', style: { flex: 1, minWidth: 0 }, value: item.name, placeholder: t('presetNamePlaceholder'),
+              'aria-label': t('presetNamePlaceholder'), 'aria-invalid': !String(item.name || '').trim() ? true : undefined,
+              'data-preset-name': item.id, onChange: e => updateItem(idx, { name: e.target.value }),
             }),
-            hasEmptyContent && !String(item.content || '').trim() ? h('p', { className: 'mmgen-fieldErr' }, t('errPresetContent')) : null)
-        }),
-        h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
-          h('button', { type: 'button', className: 'mmgen-btn', 'data-add-preset': '1', onClick: addItem }, '+ ' + t('addPreset')),
-          h('button', { type: 'button', className: 'mmgen-btn mmgen-btnPrimary', disabled: invalid, 'data-save-presets': '1', onClick: onSave }, t('savePresets'))))
+            h('span', { className: 'mmgen-nat-tag', 'data-has-slot': hasSlot ? 'true' : 'false' }, hasSlot ? t('slotBadge') : t('fixedTemplateBadge')),
+            h('button', { type: 'button', className: 'mmgen-nat-btnDanger mmgen-nat-compactBtn', onClick: () => removeItem(idx) }, t('delete'))),
+          !String(item.name || '').trim() ? h('p', { className: 'mmgen-nat-error' }, t('errPresetName')) : null,
+          h('textarea', {
+            className: 'mmgen-nat-textarea', rows: 3, value: item.content, 'data-preset-content': item.id,
+            onChange: e => updateItem(idx, { content: e.target.value }),
+          }),
+          hasEmptyContent && !String(item.content || '').trim() ? h('p', { className: 'mmgen-nat-error' }, t('errPresetContent')) : null)
+      })
+      const presetActions = h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
+        h('button', { type: 'button', className: 'mmgen-nat-btnSecondary', 'data-add-preset': '1', onClick: addItem }, '+ ' + t('addPreset')),
+        h('button', { type: 'button', className: 'mmgen-nat-btnPrimary', disabled: invalid, 'data-save-presets': '1', onClick: onSave }, t('savePresets')))
+      return h('div', { className: 'mmgen-nat-editor', 'data-gen-block': 'prompt' },
+        h(NatFold, { title: t('promptPresetsLabel'), defaultOpen: true, right: String(draft.length), content: [...presetItems, presetActions] }))
     }
-
     function CurrentModelBlock(props) {
       const { kind, section, store, t, onFeedback } = props
       const active = section.active || { providerId: '', model: '' }
@@ -4195,55 +4601,47 @@ window.__ModuleLoader__.load({
         const sec = cleanSectionForPut(kind, section)
         return store.putSection(kind, { ...sec, active: nextActive }).then(r => { if (onFeedback) onFeedback(r); return r })
       }
+      const kindModels = p => (p ? modelsForProviderKind(p, kind).map(e => e.id) : [])
       const onAutoClick = () => {
+        if (isAuto) return
         const pid = providers.some(p => p.id === active.providerId) ? active.providerId : (providers[0] ? providers[0].id : '')
         putActive({ providerId: pid, model: 'auto' })
       }
       const onFixedClick = () => {
+        if (!isAuto) return
         const p = provider || providers[0]
-        const models = modelIdsOfProvider(p)
-        const nextModel = active.model && active.model !== 'auto' && (!p || models.includes(active.model)) ? active.model : (models[0] || '')
+        const models = kindModels(p)
+        const nextModel = active.model && active.model !== 'auto' && models.includes(active.model) ? active.model : (models[0] || '')
         putActive({ providerId: p ? p.id : '', model: nextModel })
       }
-      const segRow = h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
-        h('div', { className: 'mmgen-seg', role: 'radiogroup', 'aria-label': t('modelLabel') },
-          h('button', {
-            type: 'button', role: 'radio', 'aria-checked': isAuto, className: 'mmgen-segBtn',
-            'data-segment': 'auto', 'data-active': isAuto ? 'true' : 'false', onClick: onAutoClick,
-          }, t('auto')),
-          h('button', {
-            type: 'button', role: 'radio', 'aria-checked': !isAuto, className: 'mmgen-segBtn',
-            'data-segment': 'fixed', 'data-active': !isAuto ? 'true' : 'false', onClick: onFixedClick,
-          }, t('fixed'))),
-        h('div', { className: 'mmgen-statusRow', 'data-gen-health': health.health },
-          h(StateDotNode, { state: health.state }),
-          h('span', null, t(health.labelKey))))
-      const currentIds = modelIdsOfProvider(provider)
-      const modelOptionList = (active.model && !currentIds.includes(active.model) && active.model !== 'auto' ? [active.model] : []).concat(currentIds)
-      const modelOptions = modelOptionList.map(m => h('option', { key: m, value: m }, modelDisplayName(provider, m)))
-      const providerSelect = h('div', { className: 'mmgen-field' },
-        h('label', { className: 'mmgen-label' }, t('providerLabel')),
-        h('select', {
-          className: 'mmgen-select', value: active.providerId, 'aria-label': t('providerLabel'), 'data-gen-provider-select': '1',
-          onChange: e => {
-            const np = providers.find(p => p.id === e.target.value)
-            const model = isAuto ? 'auto' : (modelIdsOfProvider(np)[0] || '')
-            putActive({ providerId: e.target.value, model })
-          },
+      const currentIds = kindModels(provider)
+      const modelOptionList = (active.model && active.model !== 'auto' && !currentIds.includes(active.model) ? [active.model] : []).concat(currentIds)
+      const providerSelect = natField(t('providerLabel'), h('select', {
+        className: 'mmgen-nat-input mmgen-nat-select', value: active.providerId, 'aria-label': t('providerLabel'), 'data-gen-provider-select': '1',
+        onChange: e => {
+          const np = providers.find(p => p.id === e.target.value)
+          const model = isAuto ? 'auto' : (kindModels(np)[0] || '')
+          putActive({ providerId: e.target.value, model })
         },
-          h('option', { value: '' }, t('selectProvider')),
-          ...providers.map(p => h('option', { key: p.id, value: p.id }, p.name || p.id))))
-      const modelSelect = !isAuto ? h('div', { className: 'mmgen-field' },
-        h('label', { className: 'mmgen-label' }, t('modelLabel')),
-        h('select', {
-          className: 'mmgen-select', value: active.model, 'aria-label': t('modelLabel'), 'data-gen-model-select': '1',
-          onChange: e => putActive({ providerId: active.providerId, model: e.target.value }),
-        }, ...modelOptions)) : null
-      const grid = h('div', { style: { display: 'grid', gridTemplateColumns: isAuto ? 'minmax(0,1fr)' : 'repeat(2,minmax(0,1fr))', gap: 10 } }, providerSelect, modelSelect)
-      const autoHint = isAuto ? h('div', { className: 'mmgen-statusRow' }, t('autoPoolHint')) : null
-      return h('div', { className: 'mmgen-block', 'data-gen-block': 'current-model' },
-        h('div', { className: 'mmgen-secGroupTitle' }, t('currentModelGroup')),
-        h('div', { className: 'mmgen-card', style: { padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10 } }, segRow, grid, autoHint))
+      },
+        h('option', { value: '' }, t('selectProvider')),
+        ...providers.map(p => h('option', { key: p.id, value: p.id }, p.name || p.id))), 'provSel')
+      const modelSelect = !isAuto ? natField(t('modelLabel'), h('select', {
+        className: 'mmgen-nat-input mmgen-nat-select', value: active.model, 'aria-label': t('modelLabel'), 'data-gen-model-select': '1',
+        onChange: e => putActive({ providerId: active.providerId, model: e.target.value }),
+      }, modelOptionList.map(m => h('option', { key: m, value: m }, modelDisplayName(provider, m)))), 'modSel') : null
+      return h('div', { className: 'mmgen-nat-rowCard mmgen-nat-currentCompact', 'data-gen-block': 'current-model' },
+        h('div', { className: 'mmgen-nat-subHead' },
+          h('span', { className: 'mmgen-nat-foldTitle' }, t('currentModelGroup')),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+            h('span', { className: 'mmgen-nat-credRow', 'data-gen-health': health.health },
+              h('span', { className: 'mmgen-nat-dot ' + (health.health === 'ready' ? 'mmgen-nat-dotOk' : 'mmgen-nat-dotMiss'), 'aria-hidden': true }),
+              h('span', null, t(health.labelKey))),
+            h('div', { className: 'mmgen-nat-seg', role: 'radiogroup', 'aria-label': t('modelLabel') },
+              h('button', { type: 'button', role: 'radio', 'aria-checked': isAuto, className: 'mmgen-nat-segBtn', 'data-segment': 'auto', 'data-active': isAuto ? 'true' : 'false', onClick: onAutoClick }, t('auto')),
+              h('button', { type: 'button', role: 'radio', 'aria-checked': !isAuto, className: 'mmgen-nat-segBtn', 'data-segment': 'fixed', 'data-active': !isAuto ? 'true' : 'false', onClick: onFixedClick }, t('fixed'))))),
+        h('div', { className: 'mmgen-nat-pair' }, providerSelect, modelSelect),
+        isAuto ? h('p', { className: 'mmgen-nat-hint' }, t('autoPoolHint')) : null)
     }
 
     function buildProactiveReadPatch(config, value) {
@@ -4255,17 +4653,15 @@ window.__ModuleLoader__.load({
       const { kind, config, store, t, onFeedback } = props
       const outVal = currentOutputLimit(config, kind)
       const preVal = sectionOf(config, 'image').defaults?.proactiveRead === true
-      return h('div', { className: 'mmgen-block', 'data-gen-block': 'output' },
-        h('div', { className: 'mmgen-secGroupTitle' }, t('behaviorGroup')),
-        h('div', { className: 'mmgen-card mmgen-cardSwitches', style: { padding: '0 16px', display: 'flex', flexDirection: 'column' } },
-          h(SwitchControl, {
-            checked: outVal, label: t('outputLimitLabel'), hint: t('outputLimitDesc'), testId: 'settings-outputLimit',
-            onChange: next => { store.putSections(buildOutputLimitPatch(config, kind, next)).then(r => onFeedback?.(r)) },
-          }),
-          h(SwitchControl, {
-            checked: preVal, label: t('proactiveReadLabel'), hint: t('proactiveReadHint'), testId: 'settings-proactiveRead',
-            onChange: next => { store.putSections(buildProactiveReadPatch(config, next)).then(r => onFeedback?.(r)) },
-          })))
+      return h('div', { className: 'mmgen-nat-switchList', 'data-gen-block': 'output' },
+        h(SwitchControl, {
+          checked: outVal, label: t('outputLimitLabel'), hint: t('outputLimitDesc'), testId: 'settings-outputLimit',
+          onChange: next => { store.putSections(buildOutputLimitPatch(config, kind, next)).then(r => onFeedback?.(r)) },
+        }),
+        h(SwitchControl, {
+          checked: preVal, label: t('proactiveReadLabel'), hint: t('proactiveReadHint'), testId: 'settings-proactiveRead',
+          onChange: next => { store.putSections(buildProactiveReadPatch(config, next)).then(r => onFeedback?.(r)) },
+        }))
     }
 
     function PromptOptBlock(props) {
@@ -4277,11 +4673,355 @@ window.__ModuleLoader__.load({
       })
     }
 
+    const BALANCE_API_PATH = '/api/dsh-multimodal-support/balance'
+    function formatBalanceAmount(value, currency) {
+      const n = Number(value)
+      if (!Number.isFinite(n)) return '—'
+      const sym = currency === 'USD' ? '$' : currency === 'CNY' || !currency ? '¥' : String(currency) + ' '
+      return sym + n.toFixed(2)
+    }
+    function formatLocalClock(ts) {
+      const d = new Date(Number(ts))
+      if (!Number.isFinite(d.getTime())) return ''
+      const p = n => String(n).padStart(2, '0')
+      return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
+    }
 
-    // Body of the single generation settings page (layout 甲): Current model,
-    // Providers, Models for the selected kind, Prompt, Behavior + shared light Toast.
+    function BalanceGroupCard(props) {
+      const t = makeGenT(props.t, GEN_ZH)
+      const useFx = React.useEffect || (() => {})
+      const [state, setState] = React.useState({ status: 'loading', data: null, refreshing: false })
+      const aliveRef = React.useRef(true)
+      const busyRef = React.useRef(false)
+      const loadRef = React.useRef(null)
+      loadRef.current = async (force) => {
+        if (!aliveRef.current || busyRef.current) return
+        const f = typeof props.fetchImpl === 'function' ? props.fetchImpl
+          : (typeof globalThis !== 'undefined' && typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null)
+        if (typeof f !== 'function') { setState(prev => ({ status: prev.data ? 'ready' : 'error', data: prev.data, refreshing: false })); return }
+        busyRef.current = true
+        if (force) setState(prev => ({ ...prev, refreshing: true }))
+        try {
+          const res = await f(force ? BALANCE_API_PATH + '?refresh=1' : BALANCE_API_PATH, { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
+          const body = res && typeof res.json === 'function' ? await res.json() : null
+          if (!res || res.ok === false || !body || body.ok !== true) throw new Error('balance unavailable')
+          if (aliveRef.current) setState({ status: 'ready', data: body, refreshing: false })
+        } catch {
+          if (aliveRef.current) setState(prev => ({ status: prev.data ? 'ready' : 'error', data: prev.data, refreshing: false }))
+        } finally { busyRef.current = false }
+      }
+      useFx(() => {
+        aliveRef.current = true
+        loadRef.current && loadRef.current(false)
+        let timer = null
+        try { if (typeof setInterval === 'function') { timer = setInterval(() => { loadRef.current && loadRef.current(false) }, 60000); if (timer && typeof timer.unref === 'function') timer.unref() } } catch {}
+        return () => {
+          aliveRef.current = false
+          try { if (timer !== null && typeof clearInterval === 'function') clearInterval(timer) } catch {}
+        }
+      }, [])
+
+      const items = state.data && Array.isArray(state.data.items) ? state.data.items : []
+      const rows = items.map(item => {
+        if (item.status === 'ok') {
+          const ts = item.fetchedAt || (state.data && state.data.updatedAt)
+          const clock = ts ? formatLocalClock(ts) : ''
+          return h('div', { key: item.id, className: 'mmgen-nat-balRow', 'data-balance-item': item.id, 'data-balance-status': 'ok' },
+            h('span', { className: 'mmgen-nat-dot mmgen-nat-dotOk', 'aria-hidden': true }),
+            h('div', { className: 'mmgen-nat-balMain' },
+              h('span', { className: 'mmgen-nat-balName' }, item.name || item.id),
+              item.detail ? h('span', { className: 'mmgen-nat-hint' }, item.detail) : null),
+            h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 } },
+              h('span', { className: 'mmgen-nat-balAmount', 'data-balance-amount': item.id }, item.display || formatBalanceAmount(item.amount, item.currency)),
+              clock ? h('span', { className: 'mmgen-nat-hint' }, t('balanceUpdatedPrefix') + ' ' + clock) : null))
+        }
+        const reason = item.error || t('balanceUnavailable')
+        return h('div', { key: item.id, className: 'mmgen-nat-balRow', 'data-balance-item': item.id, 'data-balance-status': item.status || 'error', style: { color: 'var(--dsw-alias-label-tertiary)', fontSize: 12, lineHeight: '18px' } },
+          h('span', null, (item.name || item.id) + '：' + reason))
+      })
+
+      return h('section', { className: 'mmgen-nat-groupCard', 'data-gen-settings-group': 'balance', 'aria-label': t('balanceGroupTitle') },
+        h('div', { className: 'mmgen-nat-balHead' },
+          h('h3', { className: 'mmgen-nat-groupTitle' }, t('balanceGroupTitle')),
+          h('button', { type: 'button', className: 'mmgen-nat-btnSecondary mmgen-nat-compactBtn', 'data-balance-refresh': '1', disabled: Boolean(state.refreshing), onClick: () => { loadRef.current && loadRef.current(true) } }, state.refreshing ? t('balanceRefreshing') : t('balanceRefresh'))),
+        h('div', { className: 'mmgen-nat-balList', 'aria-live': 'polite', role: 'status' },
+          state.status === 'loading' ? h('p', { className: 'mmgen-nat-hint' }, t('balanceLoading')) : null,
+          state.status === 'error' ? h('p', { className: 'mmgen-nat-hint' }, t('balanceLoadFailed')) : null,
+          state.status === 'ready' && items.length === 0 ? h('p', { className: 'mmgen-nat-hint' }, t('balanceEmpty')) : null,
+          ...rows),
+        h('p', { className: 'mmgen-nat-hint', 'data-balance-footnote': '1' }, t('balanceFootnote')))
+    }
+
+    const PRICING_API_PATH = '/api/dsh-multimodal-support/pricing'
+    const USAGE_API_PATH = '/api/dsh-multimodal-support/usage'
+    const DEFAULT_UNIT_KEYS = ['image', 'second', '1k_chars', 'track', 'call']
+
+    function normalizePriceUnits(unitsProp) {
+      if (Array.isArray(unitsProp) && unitsProp.length) {
+        return unitsProp.map(u => typeof u === 'string' ? u : (u && (u.value || u.id || u.key)) || '').filter(Boolean)
+      }
+      if (unitsProp && typeof unitsProp === 'object' && Object.keys(unitsProp).length) return Object.keys(unitsProp)
+      return DEFAULT_UNIT_KEYS.slice()
+    }
+    function unitLabelText(unitKey, unitsProp, t) {
+      const known = { image: 'unitImage', second: 'unitSecond', '1k_chars': 'unit1kChars', track: 'unitTrack', call: 'unitCall' }
+      if (known[unitKey]) return t(known[unitKey])
+      if (unitsProp && !Array.isArray(unitsProp) && unitsProp[unitKey]) {
+        const e = unitsProp[unitKey]
+        if (typeof e === 'string') return e
+        if (e && (e.zh || e.en)) return e.zh || e.en
+      }
+      return unitKey || ''
+    }
+    function priceValueOfRow(row) {
+      const v = row && (row.price !== undefined ? row.price : row.unitPrice)
+      const n = Number(v)
+      return Number.isFinite(n) ? n : 0
+    }
+    function formatUsageCost(cost, currency) {
+      if (cost === null || cost === undefined || cost === '') return '—'
+      return formatBalanceAmount(cost, currency || 'CNY')
+    }
+
+    function PriceEntryForm(props) {
+      const initial = props.initial || null
+      const providers = Array.isArray(props.providers) ? props.providers : []
+      const t = props.t
+      const [providerId, setProviderId] = React.useState(() => initial?.providerId || (providers[0] ? providers[0].id : ''))
+      const [modelId, setModelId] = React.useState(() => initial?.modelId || '')
+      const [unit, setUnit] = React.useState(() => initial?.unit || 'image')
+      const [price, setPrice] = React.useState(() => initial ? String(initial.price ?? '') : '')
+      const [currency, setCurrency] = React.useState(() => initial?.currency || 'CNY')
+      const provider = providers.find(p => p.id === providerId)
+      const modelOptions = provider ? modelIdsOfProvider(provider) : []
+      const unitKeys = normalizePriceUnits(props.units)
+      const providerOptions = providers.map(p => p.id)
+      if (providerId && !providerOptions.includes(providerId)) providerOptions.push(providerId)
+      const priceNum = price === '' ? NaN : Number(price)
+      const invalid = !String(providerId).trim() || !String(modelId).trim() || !Number.isFinite(priceNum) || priceNum < 0
+      const submit = () => {
+        if (invalid || props.busy) return
+        props.onSubmit({ providerId: String(providerId).trim(), modelId: String(modelId).trim(), unit, price: priceNum, currency: String(currency || '').trim() || 'CNY' })
+      }
+      const providerOptionNodes = providerOptions.map(id => { const p = providers.find(x => x.id === id); return h('option', { key: id, value: id }, (p && (p.name || p.id)) || id) })
+      const modelOptionNodes = modelOptions.map(m => h('option', { key: m, value: m }))
+      const unitOptionNodes = unitKeys.map(u => h('option', { key: u, value: u }, unitLabelText(u, props.units, t)))
+      const provSelect = h('select', { className: 'mmgen-nat-input mmgen-nat-select', value: providerId, 'data-pricing-field': 'providerId', onChange: e => setProviderId(e.target.value) }, providerOptionNodes)
+      const modelInput = h('input', { className: 'mmgen-nat-input', list: 'mmgen-pricing-model-dl', value: modelId, 'data-pricing-field': 'modelId', onChange: e => setModelId(e.target.value) })
+      const unitSelect = h('select', { className: 'mmgen-nat-input mmgen-nat-select', value: unit, 'data-pricing-field': 'unit', onChange: e => setUnit(e.target.value) }, unitOptionNodes)
+      const priceInput = h('input', { className: 'mmgen-nat-input', type: 'number', min: 0, step: '0.0001', value: price, 'data-pricing-field': 'price', onChange: e => setPrice(e.target.value) })
+      const currencyInput = h('input', { className: 'mmgen-nat-input', value: currency, 'data-pricing-field': 'currency', onChange: e => setCurrency(e.target.value) })
+      const actionsRow = h('div', { className: 'mmgen-nat-actions' },
+        h('button', { type: 'button', className: 'mmgen-nat-btnSecondary', 'data-pricing-cancel': '1', disabled: Boolean(props.busy), onClick: props.onCancel }, t('cancel')),
+        h('button', { type: 'button', className: 'mmgen-nat-btnPrimary', 'data-pricing-save': '1', disabled: invalid || Boolean(props.busy), onClick: submit }, t('save')))
+      return h('div', { className: 'mmgen-nat-editor', 'data-pricing-form': '1' },
+        h('div', { className: 'mmgen-nat-pair' }, natField(t('providerLabel'), provSelect, 'prov'), natField(t('modelLabel'), modelInput, 'mod')),
+        h('datalist', { id: 'mmgen-pricing-model-dl' }, modelOptionNodes),
+        h('div', { className: 'mmgen-nat-pair' }, natField(t('unitLabel'), unitSelect, 'unit'), natField(t('unitPriceLabel'), priceInput, 'price')),
+        h('div', { className: 'mmgen-nat-pair' }, natField(t('currencyLabel'), currencyInput, 'cur')),
+        actionsRow
+      )
+    }
+
+    function PricingGroupCard(props) {
+      const t = props.t
+      const useFx = React.useEffect || (() => {})
+      const [state, setState] = React.useState({ rows: null, units: null, error: '' })
+      const [editing, setEditing] = React.useState(null) // null closed; { idx: number|null }
+      const [busy, setBusy] = React.useState(false)
+      const [statusMsg, setStatusMsg] = React.useState('')
+      const loadRef = React.useRef(null)
+      loadRef.current = async () => {
+        const f = typeof props.fetchImpl === 'function' ? props.fetchImpl : (typeof globalThis !== 'undefined' && typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null)
+        if (!f) { setState(prev => ({ ...prev, rows: prev.rows || [], error: t('pricingLoadFailed') })); return }
+        try {
+          const res = await f(PRICING_API_PATH, { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
+          const body = res && typeof res.json === 'function' ? await res.json() : null
+          if (!res || res.ok === false || !body || body.ok !== true) throw new Error('load failed')
+          setState({ rows: Array.isArray(body.prices) ? body.prices : [], units: body.units || null, error: '' })
+        } catch { setState(prev => ({ rows: prev.rows || [], units: prev.units, error: t('pricingLoadFailed') })) }
+      }
+      useFx(() => { loadRef.current && loadRef.current() }, [])
+
+      const submitRows = async nextRows => {
+        if (busy) return false
+        const f = typeof props.fetchImpl === 'function' ? props.fetchImpl : (typeof globalThis !== 'undefined' && typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null)
+        if (!f) { setState(prev => ({ ...prev, error: t('pricingSaveFailed') })); return false }
+        setBusy(true)
+        try {
+          const res = await f(PRICING_API_PATH, {
+            method: 'PUT', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prices: nextRows }),
+          })
+          const body = res && typeof res.json === 'function' ? await res.json() : null
+          if (!res || res.ok === false || !body || body.ok !== true) throw new Error('save failed')
+          setState(prev => ({ ...prev, rows: Array.isArray(body.prices) ? body.prices : nextRows, error: '' }))
+          setStatusMsg(t('pricingSaved'))
+          setBusy(false)
+          return true
+        } catch {
+          setState(prev => ({ ...prev, error: t('pricingSaveFailed') }))
+          setStatusMsg('')
+          setBusy(false)
+          return false
+        }
+      }
+      const providers = Array.isArray(props.providers) ? props.providers : []
+      const providerNameOf = id => { const p = providers.find(x => x.id === id); return (p && (p.name || p.id)) || id }
+      const rows = Array.isArray(state.rows) ? state.rows : []
+      const unitKeysLabel = row => unitLabelText(row.unit || 'image', state.units, t)
+      const saveForm = async entry => {
+        const isEdit = editing && typeof editing.idx === 'number'
+        const next = isEdit ? rows.map((r, i) => i === editing.idx ? entry : r) : [...rows, entry]
+        const ok = await submitRows(next)
+        if (ok) setEditing(null)
+      }
+      const removeRow = async idx => {
+        await submitRows(rows.filter((_, i) => i !== idx))
+      }
+      return h('section', { className: 'mmgen-nat-groupCard', 'data-gen-settings-group': 'pricing', 'aria-label': t('pricingTitle') },
+        h('div', { className: 'mmgen-nat-balHead' },
+          h('h3', { className: 'mmgen-nat-groupTitle' }, t('pricingTitle')),
+          h('button', { type: 'button', className: 'mmgen-nat-btnSecondary mmgen-nat-compactBtn', 'data-pricing-add': '1', onClick: () => { setEditing(prev => prev && prev.idx === null ? null : { idx: null }); setStatusMsg('') } }, t('pricingAdd'))),
+        state.error ? h('div', { role: 'alert', className: 'mmgen-nat-error', 'data-pricing-error': '1' }, state.error) : null,
+        h('div', { 'aria-live': 'polite' }, statusMsg ? h('p', { className: 'mmgen-nat-hint', 'data-pricing-status': '1' }, statusMsg) : null),
+        state.rows === null ? h('p', { className: 'mmgen-nat-hint' }, t('balanceLoading')) : null,
+        editing ? h(PriceEntryForm, {
+          initial: editing.idx !== null && rows[editing.idx] ? rows[editing.idx] : null,
+          providers, units: state.units, t, busy,
+          onSubmit: saveForm, onCancel: () => setEditing(null),
+        }) : null,
+        state.rows !== null && rows.length === 0 && !editing ? h('p', { className: 'mmgen-nat-hint', 'data-pricing-empty': '1' }, t('pricingEmpty')) : null,
+        ...rows.map((row, idx) => h('div', { key: (row.providerId || '') + '/' + (row.modelId || '') + '-' + idx, className: 'mmgen-nat-balRow', 'data-pricing-row': String(idx) },
+          h('div', { className: 'mmgen-nat-balMain' },
+            h('span', { className: 'mmgen-nat-balName' }, providerNameOf(row.providerId) + ' · ' + String(row.modelId || '')),
+            h('span', { className: 'mmgen-nat-hint', 'data-pricing-unit-price': '1' }, formatBalanceAmount(priceValueOfRow(row), row.currency || 'CNY') + '/' + unitKeysLabel(row))),
+          h('div', { className: 'mmgen-nat-rowActions' },
+            h('button', { type: 'button', className: 'mmgen-nat-btnSecondary', 'data-pricing-edit': String(idx), onClick: () => { setEditing({ idx }); setStatusMsg('') } }, t('editLabel')),
+            h('button', { type: 'button', className: 'mmgen-nat-btnDanger', 'data-pricing-delete': String(idx), disabled: busy, onClick: () => removeRow(idx) }, t('delete')))))
+      )
+    }
+
+    function UsageGroupCard(props) {
+      const t = props.t
+      const useFx = React.useEffect || (() => {})
+      const [state, setState] = React.useState({ summary: null, error: false, loading: true })
+      const loadRef = React.useRef(null)
+      loadRef.current = async () => {
+        const f = typeof props.fetchImpl === 'function' ? props.fetchImpl : (typeof globalThis !== 'undefined' && typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null)
+        if (!f) { setState({ summary: null, error: true, loading: false }); return }
+        try {
+          const res = await f(USAGE_API_PATH, { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
+          const body = res && typeof res.json === 'function' ? await res.json() : null
+          if (!res || res.ok === false || !body || body.ok !== true) throw new Error('usage load failed')
+          setState({ summary: body.summary || {}, error: false, loading: false })
+        } catch { setState(prev => ({ summary: prev.summary, error: !prev.summary, loading: false })) }
+      }
+      useFx(() => { loadRef.current && loadRef.current() }, [])
+      const summary = state.summary || {}
+      const currency = summary.currency || 'CNY'
+      const stats = [
+        ['today', t('usageToday')],
+        ['month', t('usageMonth')],
+        ['total', t('usageTotal')],
+      ]
+      const byModel = Array.isArray(summary.byModel) ? summary.byModel : []
+      return h('section', { className: 'mmgen-nat-groupCard', 'data-gen-settings-group': 'usage', 'aria-label': t('usageTitle') },
+        h('div', { className: 'mmgen-nat-balHead' },
+          h('h3', { className: 'mmgen-nat-groupTitle' }, t('usageTitle')),
+          h('button', { type: 'button', className: 'mmgen-nat-btnSecondary mmgen-nat-compactBtn', 'data-usage-refresh': '1', onClick: () => { setState(prev => ({ ...prev, loading: true })); loadRef.current && loadRef.current() } }, t('balanceRefresh'))),
+        h('div', { 'aria-live': 'polite', className: 'mmgen-nat-editor' },
+          state.loading && !state.summary ? h('p', { className: 'mmgen-nat-hint' }, t('balanceLoading')) : null,
+          state.error ? h('p', { className: 'mmgen-nat-error', 'data-usage-error': '1' }, t('usageLoadFailed')) : null,
+          state.summary ? h('div', { className: 'mmgen-nat-statGrid' },
+            ...stats.map(([key, label]) => h('div', { key, className: 'mmgen-nat-statBox', 'data-usage-stat': key },
+              h('span', { className: 'mmgen-nat-label' }, label),
+              h('span', { className: 'mmgen-nat-statValue', 'data-usage-cost': '1' }, formatUsageCost(summary[key]?.cost, currency)),
+              h('span', { className: 'mmgen-nat-hint', 'data-usage-count': '1' }, String(summary[key]?.count ?? 0) + ' ' + t('usageCountUnit'))))) : null,
+          state.summary ? byModel.map(item => h('div', { key: (item.providerId || '') + '/' + (item.modelId || ''), className: 'mmgen-nat-balRow', 'data-usage-model': String(item.providerId || '') + '/' + String(item.modelId || '') },
+            h('div', { className: 'mmgen-nat-balMain' },
+              h('span', { className: 'mmgen-nat-balName' }, String(item.providerId || '') + '/' + String(item.modelId || '')),
+              h('span', { className: 'mmgen-nat-hint', 'data-usage-model-count': '1' }, t('usageCountLabel') + ' ' + String(item.count ?? 0))),
+            h('span', { className: 'mmgen-nat-balAmount', 'data-usage-model-cost': '1' }, formatUsageCost(item.cost, currency)))) : null,
+          state.summary && byModel.length === 0 ? h('p', { className: 'mmgen-nat-hint', 'data-usage-empty': '1' }, t('usageEmpty')) : null)
+      )
+    }
+
+    const CONFIRM_DEFAULTS = { timeoutSeconds: 120, showCost: true, showFullPrompt: true, showRefs: true, hintAfterReject: true, skipModels: 'mimo-tts, mimo-v2.5-tts' }
+    function readConfirmationValues(store) {
+      const wire = (store && store.getSnapshot && store.getSnapshot().wire) || {}
+      const raw = (wire.behavior && wire.behavior.confirmation) || {}
+      const timeoutNum = raw.timeoutSeconds === undefined || raw.timeoutSeconds === null || raw.timeoutSeconds === '' ? NaN : Number(raw.timeoutSeconds)
+      return {
+        timeoutSeconds: Number.isFinite(timeoutNum) ? timeoutNum : CONFIRM_DEFAULTS.timeoutSeconds,
+        showCost: raw.showCost !== false,
+        showFullPrompt: raw.showFullPrompt !== false,
+        showRefs: raw.showRefs !== false,
+        hintAfterReject: raw.hintAfterReject !== false,
+        skipModels: typeof raw.skipModels === 'string' ? raw.skipModels : CONFIRM_DEFAULTS.skipModels,
+      }
+    }
+
+    function ConfirmationSettingsCard(props) {
+      const { store, t, onFeedback } = props
+      const useFx = React.useEffect || (() => {})
+      const current = readConfirmationValues(store)
+      const [skipDraft, setSkipDraft] = React.useState(current.skipModels)
+      const skipSavedRef = React.useRef(current.skipModels)
+      useFx(() => { skipSavedRef.current = current.skipModels; setSkipDraft(current.skipModels) }, [current.skipModels])
+      const save = patch => {
+        const next = { ...current, ...patch }
+        skipSavedRef.current = next.skipModels
+        store.putSections({ behavior: { confirmation: next } }).then(r => { if (onFeedback) onFeedback(r) }).catch(() => { if (onFeedback) onFeedback({ ok: false }) })
+      }
+      const saveSkip = () => {
+        const val = String(skipDraft ?? '').trim()
+        if (val === skipSavedRef.current) return
+        save({ skipModels: val })
+      }
+      const timeoutSelect = h('select', {
+        className: 'mmgen-nat-input mmgen-nat-select', value: String(current.timeoutSeconds), 'data-confirm-timeout': '1',
+        onChange: e => { const v = Number(e.target.value); save({ timeoutSeconds: Number.isFinite(v) ? v : 120 }) },
+      }, ...[30, 60, 120, 300, 600, 0].map(v => h('option', { key: v, value: String(v) }, v === 0 ? t('timeoutNever') : v + ' ' + t('secondsUnit'))))
+
+      const skipInput = h('input', {
+        className: 'mmgen-nat-input', value: skipDraft, 'data-confirm-skipModels': '1',
+        onChange: e => setSkipDraft(e.target.value),
+        onBlur: () => saveSkip(),
+        onKeyDown: e => { if (e.key === 'Enter') { e.preventDefault?.(); saveSkip() } },
+      })
+      const switchDefs = [
+        ['showCost', t('confirmShowCostLabel'), 'data-confirm-showCost'],
+        ['showFullPrompt', t('confirmShowFullPromptLabel'), 'data-confirm-showFullPrompt'],
+        ['showRefs', t('confirmShowRefsLabel'), 'data-confirm-showRefs'],
+        ['hintAfterReject', t('confirmHintAfterRejectLabel'), 'data-confirm-hintAfterReject'],
+      ]
+      return h('section', { className: 'mmgen-nat-groupCard', 'data-gen-settings-group': 'confirmation', 'aria-label': t('confirmGroupTitle') },
+        h('h3', { className: 'mmgen-nat-groupTitle' }, t('confirmGroupTitle')),
+        h('div', { className: 'mmgen-nat-field' },
+          h('label', { className: 'mmgen-nat-label' }, t('confirmTimeoutLabel')),
+          timeoutSelect,
+          h('p', { className: 'mmgen-nat-hint' }, t('confirmTimeoutHint'))),
+        h('div', { className: 'mmgen-nat-switchList' },
+          ...switchDefs.map(([key, label, dataAttr]) => h(SwitchControl, {
+            key, checked: current[key], label, testId: 'settings-confirm-' + key,
+            extra: { [dataAttr]: '1', 'data-confirm-key': key },
+            onChange: next => save({ [key]: Boolean(next) }),
+          }))),
+        h('div', { className: 'mmgen-nat-field' },
+          h('label', { className: 'mmgen-nat-label' }, t('skipModelsLabel')),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+            h('div', { style: { flex: 1, minWidth: 0 } }, skipInput),
+            h('button', { type: 'button', className: 'mmgen-nat-btnSecondary mmgen-nat-compactBtn', 'data-confirm-skipSave': '1', onClick: saveSkip }, t('save'))),
+          h('p', { className: 'mmgen-nat-hint' }, t('skipModelsHint')))
+      )
+    }
+
     function GenerationSettingsBody(props) {
       const { kind, store, t } = props
+      const tab = props.tab === 'settings' ? 'settings' : 'models'
+      React.useSyncExternalStore(cb => store.subscribe(cb), () => store.getSnapshot())
       const [toast, setToast] = React.useState(null)
       const seqRef = React.useRef(0)
       const onFeedback = res => {
@@ -4291,44 +5031,63 @@ window.__ModuleLoader__.load({
       }
       const config = store.getSnapshot().config || { image: sectionOf({}, 'image'), audio: sectionOf({}, 'audio'), video: sectionOf({}, 'video') }
       const section = sectionOf(config, kind)
-      return h('div', { className: 'mmgen-secPage', 'data-gen-settings-body': kind, style: { gap: 28, padding: '4px 0 0' } },
-        h('style', null, GEN_UI_CSS),
-        h(CurrentModelBlock, { kind, section, config, store, t, onFeedback }),
-        h(ProviderManagerBlock, { kind, section, store, t, onFeedback }),
-        h(ModelProfilesBlock, { kind, section, store, t, onFeedback }),
-        h('div', { className: 'mmgen-block', 'data-gen-block': 'prompt-wrap' },
-          h('div', { className: 'mmgen-secGroupTitle' }, t('promptGroup')),
-          h(PromptOptBlock, { kind, config, store, t, onFeedback }),
-          h(PresetLibraryBlock, { kind, config, store, t, onFeedback })),
-        h(GenerationBehaviorBlock, { kind, config, store, t, onFeedback }),
+      const combinedProviders = []
+      for (const k of GEN_KINDS) for (const p of sectionOf(config, k).providers || []) if (p && p.id && !combinedProviders.some(x => x.id === p.id)) combinedProviders.push(p)
+      const kindSeg = h('div', { className: 'mmgen-nat-seg', role: 'radiogroup', 'aria-label': t('modelLabel') },
+        ...GEN_KINDS.map(k => h('button', {
+          key: k, type: 'button', role: 'radio', 'aria-checked': kind === k, className: 'mmgen-nat-segBtn',
+          'data-kind-segment': k, 'data-active': kind === k ? 'true' : 'false', onClick: () => props.onSwitchKind && props.onSwitchKind(k),
+        }, kindShortTitle(k, t))))
+      const content = tab === 'settings'
+        ? [
+            h('div', { className: 'mmgen-nat-block', key: 'setKind' },
+              h('div', { className: 'mmgen-nat-subHead' }, h('span', { className: 'mmgen-nat-foldTitle' }, kindShortTitle(kind, t))), kindSeg),
+            h('section', { key: 'promptCard', className: 'mmgen-nat-groupCard', 'data-gen-settings-group': 'prompt', 'aria-label': t('promptGroup') },
+              h('h3', { className: 'mmgen-nat-groupTitle' }, t('promptGroup')),
+              h(PromptOptBlock, { kind, config, store, t, onFeedback }),
+              h('div', { className: 'mmgen-nat-divider' }),
+              h(PresetLibraryBlock, { kind, config, store, t, onFeedback })),
+            h('section', { key: 'behaviorCard', className: 'mmgen-nat-groupCard', 'data-gen-settings-group': 'behavior', 'aria-label': t('behaviorGroup') },
+              h('h3', { className: 'mmgen-nat-groupTitle' }, t('behaviorGroup')),
+              h(GenerationBehaviorBlock, { kind, config, store, t, onFeedback })),
+            h(ConfirmationSettingsCard, { key: 'confirmCard', config, store, t, onFeedback }),
+            h(BalanceGroupCard, { key: 'balanceCard', t, fetchImpl: props.fetchImpl }),
+            h(PricingGroupCard, { key: 'pricingCard', t, fetchImpl: props.fetchImpl, providers: combinedProviders }),
+            h(UsageGroupCard, { key: 'usageCard', t, fetchImpl: props.fetchImpl }),
+          ]
+        : [
+            h('div', { className: 'mmgen-nat-block', key: 'kindBar' }, kindSeg),
+            h(CurrentModelBlock, { key: 'currentModel', kind, section, config, store, t, onFeedback }),
+            h(ProviderManagerBlock, { key: 'providers', kind, section, store, t, onFeedback }),
+          ]
+      return h('div', { className: 'mmgen-nat-panel', 'data-gen-settings-body': kind, 'data-gen-tab-panel': tab },
+        ...content,
         toast ? h(ToastNode, { key: toast.seq, toastKey: toast.seq, text: toast.text, onDone: () => setToast(null) }) : null)
     }
 
-    // Layout 甲: one settings.section page with 图像 | 音频 | 视频 segmented switcher.
     function GenerationSettingsPage(props) {
       const store = props.store
       const snap = React.useSyncExternalStore(cb => store.subscribe(cb), () => store.getSnapshot())
       const t = makeGenT(props.t, GEN_ZH)
       const [kind, setKind] = React.useState(GEN_KINDS.includes(snap.activeKind) ? snap.activeKind : 'image')
+      const [tab, setTab] = React.useState('models')
       const useFx = React.useEffect || (() => {})
       useFx(() => { store.refresh().catch(() => {}) }, [])
       useFx(() => { if (GEN_KINDS.includes(snap.activeKind)) setKind(snap.activeKind) }, [snap.activeKind])
       const switchKind = k => { setKind(k); store.setActiveKind(k) }
-      const segBtn = k => h('button', {
-        key: k, type: 'button', role: 'radio', 'aria-checked': kind === k, className: 'mmgen-segBtn',
-        'data-kind-segment': k, 'data-active': kind === k ? 'true' : 'false', onClick: () => switchKind(k),
-      }, t(kindTitleKey(k)))
-      return h('div', { style: { boxSizing: 'border-box', width: '100%', padding: '8px 0 24px', display: 'flex', flexDirection: 'column', gap: 28 }, 'data-gen-settings-page': '1' },
-        h('style', null, GEN_UI_CSS),
-        h('div', { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
-          h('button', {
-            type: 'button', className: 'mmgen-backLink', 'data-gen-back-models': '1',
-            onClick: () => { if (props.openSettings) props.openSettings('models') },
-          }, t('backToModels')),
-          h('h2', { className: 'mmgen-secTitle' }, t('pageTitle')),
-          h('div', { className: 'mmgen-seg', role: 'radiogroup', 'aria-label': t('modelLabel'), style: { alignSelf: 'flex-start' } },
-            segBtn('image'), segBtn('audio'), segBtn('video'))),
-        h(GenerationSettingsBody, { kind, store, t }))
+      return h('div', { className: 'mmgen-nat-page', 'data-gen-settings-page': '1' },
+        h('style', null, GEN_UI_CSS + GEN_NAT_CSS),
+        h('button', {
+          type: 'button', className: 'mmgen-nat-back', 'data-gen-back-models': '1',
+          onClick: () => { if (props.openSettings) props.openSettings('models') },
+        }, t('backToModels')),
+        h('div', { className: 'mmgen-nat-sectionHeader' },
+          h('h2', { className: 'mmgen-nat-title' }, t('nativeTitle')),
+          h('p', { className: 'mmgen-nat-intro' }, t('nativeIntro'))),
+        h('div', { className: 'mmgen-nat-seg', role: 'tablist', 'aria-label': t('nativeTitle') },
+          h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'models', className: 'mmgen-nat-segBtn', 'data-gen-tab': 'models', 'data-active': tab === 'models' ? 'true' : 'false', onClick: () => setTab('models') }, t('tabModels')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'settings', className: 'mmgen-nat-segBtn', 'data-gen-tab': 'settings', 'data-active': tab === 'settings' ? 'true' : 'false', onClick: () => setTab('settings') }, t('tabSettings'))),
+        h(GenerationSettingsBody, { kind, tab, store, t, fetchImpl: props.fetchImpl, onSwitchKind: switchKind }))
     }
 
     function GenerationModelsFooterLink(props) {
@@ -4893,6 +5652,16 @@ window.__ModuleLoader__.load({
             isSubagent: (() => { try { return Boolean(ctx.get('sessions')?.subagentAddress?.(sessionId)) } catch { return false } })(),
           }),
         }, GenerationSeatGroup)), 'dsh-multimodal-support: generation seat group')
+
+        // Dedicated multi-level confirmation takeover for our generation confirm questions.
+        // priority -20 beats user-questions (0) and client-ui-approval (1) on the composer chain.
+        ctx.effect(() => ctx.slots.inject('conversation.composer', () => ctx.slots.register({
+          name: 'conversation.composer', priority: -20, locale: GEN_NS,
+          select: ({ pendingInteraction }) => {
+            const q = pendingInteraction && Array.isArray(pendingInteraction.questions) ? pendingInteraction.questions[0] : null
+            return q && typeof q.id === 'string' && q.id.startsWith('confirm-generation') && q.intent && q.intent.kind === 'approval' ? pendingInteraction : null
+          },
+        }, GenerationConfirmCard)), 'dsh-multimodal-support: generation confirm card')
 
         // C: 8 generation tool views — globally registered, never gated on subagent view.
         for (const key of GEN_TOOL_KEYS) {

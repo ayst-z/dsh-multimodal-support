@@ -109,7 +109,7 @@ test('image needsSettings handshake, same-step guard, fixed/Auto model rules, pr
   const settingsTool = h.tools.get('image_settings')
   const session = {}
 
-  const first = await genTool.execute({ prompt: 'a cat', output_count: 1, output_index: 1 }, h.execOf(session, {}))
+  const first = await genTool.execute({ preferences: { skipped: true },  prompt: 'a cat', output_count: 1, output_index: 1 }, h.execOf(session, {}))
   assert.equal(first.needsSettings, true)
   assert.equal(h.imageCalls.length, 0)
 
@@ -123,15 +123,15 @@ test('image needsSettings handshake, same-step guard, fixed/Auto model rules, pr
   const stepObj = {}
   const s1 = {}
   await settingsTool.execute({}, h.execOf(s1, stepObj))
-  const sameStep = await genTool.execute({ prompt: 'cat', output_count: 1, output_index: 1 }, h.execOf(s1, stepObj))
+  const sameStep = await genTool.execute({ preferences: { skipped: true },  prompt: 'cat', output_count: 1, output_index: 1 }, h.execOf(s1, stepObj))
   assert.equal(sameStep.needsSettings, true)
 
   // Next step proceeds; mismatch provider / model rejected without submitting.
-  await assert.rejects(() => genTool.execute({ prompt: 'cat', model: 'other', output_count: 1, output_index: 1 }, h.execOf(s1, {})), /模型|mismatch|配置不匹配/)
-  await assert.rejects(() => genTool.execute({ prompt: 'cat', provider: 'someone-else', output_count: 1, output_index: 1 }, h.execOf(s1, {})), /提供商/)
+  await assert.rejects(() => genTool.execute({ preferences: { skipped: true },  prompt: 'cat', model: 'other', output_count: 1, output_index: 1 }, h.execOf(s1, {})), /模型|mismatch|配置不匹配/)
+  await assert.rejects(() => genTool.execute({ preferences: { skipped: true },  prompt: 'cat', provider: 'someone-else', output_count: 1, output_index: 1 }, h.execOf(s1, {})), /提供商/)
   assert.equal(h.imageCalls.length, 0)
 
-  const ok = await genTool.execute({ prompt: 'cat', size: '1024x1536', output_count: 1, output_index: 1 }, h.execOf(s1, {}))
+  const ok = await genTool.execute({ preferences: { skipped: true },  prompt: 'cat', size: '1024x1536', output_count: 1, output_index: 1 }, h.execOf(s1, {}))
   assert.ok(ok.path.endsWith('.png'))
   assert.equal(h.imageCalls.length, 1)
   assert.equal(h.imageCalls[0].model, 'MiniMax-H3-Image')
@@ -142,25 +142,23 @@ test('image needsSettings handshake, same-step guard, fixed/Auto model rules, pr
   const meta = genTool.output.presentationMeta({}, ok)
   assert.equal(meta.dshMultimodalImage.path, ok.path)
 
-  // Repeat on the same output slot is refused by outputLimit.
-  await assert.rejects(() => genTool.execute({ prompt: 'cat', output_count: 1, output_index: 1 }, h.execOf(s1, {})), /已经尝试过|不能重复/)
+  // Repeated calls and omitted output_count now succeed without slot locks.
+  const repeat = await genTool.execute({ preferences: { skipped: true }, prompt: 'cat', output_count: 1, output_index: 1 }, h.execOf(s1, {}))
+  assert.ok(repeat.path)
+  const defaultCount = await genTool.execute({ preferences: { skipped: true }, prompt: 'cat' }, h.execOf(s1, {}))
+  assert.ok(defaultCount.path, 'omitted output_count defaults to 1')
 
-  // Missing output_count when outputLimit true rejects once settings are read.
-  const s2 = {}
-  await settingsTool.execute({}, h.execOf(s2, {}))
-  await assert.rejects(() => genTool.execute({ prompt: 'cat' }, h.execOf(s2, {})), /output_count/)
-
-  // Batch >1 without confirmation returns warning token and submits nothing; confirmed call submits.
+  // Batch output_count=2 submits concurrently without batch_confirmation; deprecated fields are ignored.
   const s3 = {}
-  await settingsTool.execute({}, h.execOf(s3, {}))
+  await settingsTool.execute({ refresh: true }, h.execOf(s3, {}))
   const beforeBatch = h.imageCalls.length
-  const warn = await genTool.execute({ prompt: 'batch', output_count: 2, output_index: 1 }, h.execOf(s3, {}))
-  assert.equal(warn.path, '')
-  assert.ok(warn.batch_confirmation)
-  assert.equal(h.imageCalls.length, beforeBatch)
-  const confirmed = await genTool.execute({ prompt: 'batch', output_count: 2, output_index: 1, batch_confirmation: warn.batch_confirmation }, h.execOf(s3, {}))
-  assert.ok(confirmed.path)
-  assert.equal(h.imageCalls.length, beforeBatch + 1)
+  const batchOut = await genTool.execute({ preferences: { skipped: true }, prompt: 'batch', output_count: 2, output_index: 1 }, h.execOf(s3, {}))
+  assert.equal(batchOut.batch_confirmation, undefined)
+  assert.equal(batchOut.total, 2)
+  assert.equal(batchOut.succeeded, 2)
+  assert.ok(batchOut.items.every(i => i.ok && i.payload.path))
+  assert.equal(h.imageCalls.length, beforeBatch + 2)
+  assert.match(genTool.output.render({}, batchOut).map(b => b.text || '').join('\n'), /已生成 2\/2 张图片/)
 
   // Delta & unchanged & refresh semantics on image_settings.
   const s4 = {}
@@ -184,19 +182,19 @@ test('image needsSettings handshake, same-step guard, fixed/Auto model rules, pr
   assert.deepEqual(catalog.models, ['MiniMax-H3-Image', 'MiniMax-H3-Image-Highspeed'])
   assert.ok(Array.isArray(catalog.editModelIndexes) || catalog.editModelIndexes === 'all')
   assert.ok(!('editModels' in catalog))
-  const autoOut = await genTool.execute({ prompt: 'bird', model: 'MiniMax-H3-Image-Highspeed', output_count: 1, output_index: 1 }, {})
+  const autoOut = await genTool.execute({ preferences: { skipped: true },  prompt: 'bird', model: 'MiniMax-H3-Image-Highspeed', output_count: 1, output_index: 1 }, {})
   assert.equal(autoOut.model, 'MiniMax-H3-Image-Highspeed')
-  await assert.rejects(() => genTool.execute({ prompt: 'bird', output_count: 1, output_index: 1 }, {}), /Auto 模式/)
-  await assert.rejects(() => genTool.execute({ prompt: 'bird', model: 'not-in-list', output_count: 1, output_index: 1 }, {}), /Auto 模式/)
+  await assert.rejects(() => genTool.execute({ preferences: { skipped: true },  prompt: 'bird', output_count: 1, output_index: 1 }, {}), /Auto 模式/)
+  await assert.rejects(() => genTool.execute({ preferences: { skipped: true },  prompt: 'bird', model: 'not-in-list', output_count: 1, output_index: 1 }, {}), /Auto 模式/)
 })
 
 test('image_edit reference gate and media_settings promptGuide/options + media Auto/fixed, reference and presentationMeta contracts', async () => {
   const h = await makeHost()
   const editImg = h.tools.get('image_edit')
-  await assert.rejects(() => editImg.execute({ prompt: 'change sky', output_count: 1, output_index: 1 }, {}), /参考图/)
+  await assert.rejects(() => editImg.execute({ preferences: { skipped: true },  prompt: 'change sky', output_count: 1, output_index: 1 }, {}), /参考图/)
   const refFile = path.join(h.root, 'ref.png')
   await writeFile(refFile, TINY_PNG)
-  const edited = await editImg.execute({ prompt: '把背景改成蓝色，其余保持不变', images: [refFile], output_count: 1, output_index: 1 }, {})
+  const edited = await editImg.execute({ preferences: { skipped: true },  prompt: '把背景改成蓝色，其余保持不变', images: [refFile], output_count: 1, output_index: 1 }, {})
   assert.ok(edited.path)
   assert.equal(h.imageCalls[0].kind, 'edit')
   assert.equal(h.imageCalls[0].images.length, 1)
@@ -205,7 +203,7 @@ test('image_edit reference gate and media_settings promptGuide/options + media A
   // Reference image validation rejects non-image file contents.
   const badRef = path.join(h.root, 'bad.png')
   await writeFile(badRef, 'not a png at all')
-  await assert.rejects(() => editImg.execute({ prompt: 'x', images: [badRef], output_count: 1, output_index: 1 }, {}), /不是有效图片/)
+  await assert.rejects(() => editImg.execute({ preferences: { skipped: true },  prompt: 'x', images: [badRef], output_count: 1, output_index: 1 }, {}), /不是有效图片/)
 
   const ms = h.tools.get('media_settings')
   // Candidate query for MiniMax-H3 returns Auto options (duration/resolution/ratio set to null in fixture) and promptGuide.
@@ -226,15 +224,15 @@ test('image_edit reference gate and media_settings promptGuide/options + media A
   const videoEdit = h.tools.get('video_edit')
 
   // Reference misuse gates run before handoff and before network.
-  await assert.rejects(() => audioGen.execute({ prompt: 'hi', audios: ['https://x.test/a.mp3'] }, {}), /audio_edit/)
-  await assert.rejects(() => audioEdit.execute({ prompt: 'hi' }, {}), /audios/)
-  await assert.rejects(() => videoGen.execute({ prompt: 'hi', images: [refFile] }, {}), /video_edit/)
-  await assert.rejects(() => videoEdit.execute({ prompt: 'hi' }, {}), /参考/)
+  await assert.rejects(() => audioGen.execute({ preferences: { skipped: true },  prompt: 'hi', audios: ['https://x.test/a.mp3'] }, {}), /audio_edit/)
+  await assert.rejects(() => audioEdit.execute({ preferences: { skipped: true },  prompt: 'hi' }, {}), /audios/)
+  await assert.rejects(() => videoGen.execute({ preferences: { skipped: true },  prompt: 'hi', images: [refFile] }, {}), /video_edit/)
+  await assert.rejects(() => videoEdit.execute({ preferences: { skipped: true },  prompt: 'hi' }, {}), /参考/)
 
   // Model Auto enforcement without session handoff (exec without session).
-  await assert.rejects(() => audioGen.execute({ prompt: '你好', output_count: 1, output_index: 1 }, {}), /Model Auto/)
-  await assert.rejects(() => audioGen.execute({ prompt: '你好', model: 'unknown-model', output_count: 1, output_index: 1 }, {}), /Model Auto/)
-  const okAudio = await audioGen.execute({ prompt: '你好世界', model: 'speech-2.8-hd', output_count: 1, output_index: 1 }, {})
+  await assert.rejects(() => audioGen.execute({ preferences: { skipped: true },  prompt: '你好', output_count: 1, output_index: 1 }, {}), /Model Auto/)
+  await assert.rejects(() => audioGen.execute({ preferences: { skipped: true },  prompt: '你好', model: 'unknown-model', output_count: 1, output_index: 1 }, {}), /Model Auto/)
+  const okAudio = await audioGen.execute({ preferences: { skipped: true },  prompt: '你好世界', model: 'speech-2.8-hd', output_count: 1, output_index: 1 }, {})
   assert.ok(okAudio.path.endsWith('.mp3'))
   assert.equal(h.mediaCalls.at(-1).providerId, 'minimax-speech')
   assert.equal(h.mediaCalls.at(-1).apiKey, 'resolved-fake-api-key')
@@ -243,11 +241,11 @@ test('image_edit reference gate and media_settings promptGuide/options + media A
 
   // Invalid Auto option rejected before submission.
   const beforeBadOpt = h.mediaCalls.length
-  await assert.rejects(() => audioGen.execute({ model: 'speech-2.8-hd', prompt: '你好', options: { totallyUnknownOption: 123 }, output_count: 1, output_index: 1 }, {}), /Unsupported option|Media settings mismatch/)
+  await assert.rejects(() => audioGen.execute({ preferences: { skipped: true },  model: 'speech-2.8-hd', prompt: '你好', options: { totallyUnknownOption: 123 }, output_count: 1, output_index: 1 }, {}), /Unsupported option|Media settings mismatch/)
   assert.equal(h.mediaCalls.length, beforeBadOpt)
 
   // Video Auto + options + presentationMeta duration shape.
-  const okVideo = await videoGen.execute({ prompt: '海浪拍打礁石', model: 'MiniMax-H3', output_count: 1, output_index: 1 }, {})
+  const okVideo = await videoGen.execute({ preferences: { skipped: true },  prompt: '海浪拍打礁石', model: 'MiniMax-H3', output_count: 1, output_index: 1 }, {})
   assert.ok(okVideo.path.endsWith('.mp4'))
   const vmeta = videoGen.output.presentationMeta({}, okVideo)
   assert.equal(vmeta.dshMultimodalMedia.kind, 'video')
@@ -256,17 +254,17 @@ test('image_edit reference gate and media_settings promptGuide/options + media A
 
   // Media needsSettings handshake with a session.
   const msession = {}
-  const handoff = await videoGen.execute({ prompt: 'cat runs', model: 'MiniMax-H3' }, h.execOf(msession, {}))
+  const handoff = await videoGen.execute({ preferences: { skipped: true },  prompt: 'cat runs', model: 'MiniMax-H3' }, h.execOf(msession, {}))
   assert.equal(handoff.needsSettings, true)
   assert.equal(h.mediaCalls.length, 2, 'no new media submission during needsSettings handoff')
   await ms.execute({ kind: 'video' }, h.execOf(msession, {}))
-  const afterRead = await videoGen.execute({ prompt: 'cat runs', model: 'MiniMax-H3', output_count: 1, output_index: 1 }, h.execOf(msession, {}))
+  const afterRead = await videoGen.execute({ preferences: { skipped: true },  prompt: 'cat runs', model: 'MiniMax-H3', output_count: 1, output_index: 1 }, h.execOf(msession, {}))
   assert.ok(afterRead.path)
 
   // Fixed model mode: omit model succeeds; mismatched model is rejected.
   const cfgFixed = await h.gen.store.read()
   await h.gen.store.saveSections({ active: { video: { providerId: 'minimax-video', modelId: 'MiniMax-H3' } } })
-  await assert.rejects(() => videoGen.execute({ prompt: 'x', model: 'MiniMax-H3-Highspeed', output_count: 1, output_index: 1 }, {}), /fixed|fixed model|fixed the model|当前/)
-  const fixedOk = await videoGen.execute({ prompt: 'x', output_count: 1, output_index: 1 }, {})
+  await assert.rejects(() => videoGen.execute({ preferences: { skipped: true },  prompt: 'x', model: 'MiniMax-H3-Highspeed', output_count: 1, output_index: 1 }, {}), /fixed|fixed model|fixed the model|当前/)
+  const fixedOk = await videoGen.execute({ preferences: { skipped: true },  prompt: 'x', output_count: 1, output_index: 1 }, {})
   assert.equal(fixedOk.model, 'MiniMax-H3')
 })

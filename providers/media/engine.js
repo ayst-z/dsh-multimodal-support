@@ -116,13 +116,17 @@ async function resolvePresets(deps) {
   return loadedPresets;
 }
 
-function normalizeAudios(audios) {
+function normalizeAudios(audios, { allowInline = false } = {}) {
   if (audios === undefined || audios === null) return [];
   if (!Array.isArray(audios)) throw new Error('参考音频必须是数组。');
   return audios.map((url) => {
-    const value = typeof url === 'object' && url ? url.url : url;
-    if (typeof value !== 'string' || !value.trim()) throw new Error('参考音频必须是 HTTP(S) URL 字符串。');
-    return httpUrl(value).href;
+    const value = typeof url === 'object' && url ? (url.url || url.path) : url;
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new Error(allowInline ? '参考音频必须是非空字符串。' : '参考音频必须是 HTTP(S) URL 字符串。');
+    }
+    const trimmed = value.trim();
+    if (allowInline && (/^data:audio\//i.test(trimmed) || !/^https?:\/\//i.test(trimmed))) return trimmed;
+    return httpUrl(trimmed).href;
   });
 }
 
@@ -186,20 +190,22 @@ export async function generateMedia(input = {}, deps = {}) {
 
   const audioField = refFields.audio;
   const scene = !audioField && sceneLimit > 0 && ['bailian-scene-audio', 'doubao-scene-audio'].includes(generatorId);
-  const audioCount = scene ? Math.min(3, sceneLimit) : audioField ? (audioField.multiple ? MAX_AUDIO_REFERENCES : 1) : 0;
+  const nativeAudioInput = generatorId === 'mimo-tts';
+  const audioCount = nativeAudioInput ? 1
+    : scene ? Math.min(3, sceneLimit) : audioField ? (audioField.multiple ? MAX_AUDIO_REFERENCES : 1) : 0;
   const film = kind === 'video' && canvasVideo?.audios > 0
     && ['seedance-ark', 'dashscope-wan3', 'minimax-video', 'minimax-video-fast'].includes(generatorId);
   const audioRefEnabled = preset.audioTypes?.[type]?.audioReferenceField ?? (meta.audioReferenceField !== false);
   const configurableAudio = audioRefEnabled && !preset.setup && !meta.setup && !meta.signer
     && meta.transport !== 'websocket' && generatorId !== 'iflytek-long-tts';
   const acceptsAudio = film ? audioListLength(audios) <= canvasVideo.audios && (!imageList.length || imageMode === 'reference')
-    : kind === 'audio' && (preset.setup === 'request' || configurableAudio) && audioListLength(audios) <= audioCount;
+    : kind === 'audio' && (nativeAudioInput || preset.setup === 'request' || configurableAudio) && audioListLength(audios) <= audioCount;
   if (audioListLength(audios) && !acceptsAudio) throw new Error('当前模型未启用参考音频或音频数量超出上限。');
-  let audioList = normalizeAudios(audios);
+  let audioList = normalizeAudios(audios, { allowInline: nativeAudioInput });
 
   const extraFields = [];
   if (preset.setup !== 'request') {
-    if (audioList.length && !scene && !film) extraFields.push([audioField.name, referenceValue(audioField, audioList)]);
+    if (audioList.length && !scene && !film && !nativeAudioInput) extraFields.push([audioField.name, referenceValue(audioField, audioList)]);
     if (imageList.length && nativeImages === 'none' && refFields.image) {
       extraFields.push([refFields.image.name, referenceValue(refFields.image, imageList.map(({ url }) => url))]);
       imageList = [];

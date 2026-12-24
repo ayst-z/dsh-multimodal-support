@@ -15,6 +15,7 @@ export const GENERATOR_META = Object.freeze({
   'elevenlabs-sound-effects': audio(),
   'minimax-speech': audio({ promptLimit: 9999 }),
   'minimax-music': audio({ promptLimit: 2000 }),
+  'mimo-tts': audio(),
   'google-speech': audio(),
   'openai-compatible-speech': audio(),
   'openai-videos': video(),

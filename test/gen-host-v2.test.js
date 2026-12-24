@@ -182,9 +182,9 @@ test('one shared account across image/audio/video resolves one common key in all
   const cfg = await gen.store.read()
   assert.equal(cfg.providers.length, 1, 'single account container holds all three kinds')
 
-  const iOut = await tools.get('image_generate').execute({ prompt: '猫' }, {})
-  const aOut = await tools.get('audio_generate').execute({ prompt: '你好' }, {})
-  const vOut = await tools.get('video_generate').execute({ prompt: '海浪' }, {})
+  const iOut = await tools.get('image_generate').execute({ prompt: '猫', preferences: { skipped: true } }, {})
+  const aOut = await tools.get('audio_generate').execute({ prompt: '你好', preferences: { skipped: true } }, {})
+  const vOut = await tools.get('video_generate').execute({ prompt: '海浪', preferences: { skipped: true } }, {})
   assert.ok(iOut.path && aOut.path && vOut.path)
   assert.equal(imgReqs[0].apiKey, 'one-shared-key-for-all-kinds')
   assert.equal(mediaReqs[0].apiKey, 'one-shared-key-for-all-kinds')

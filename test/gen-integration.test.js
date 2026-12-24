@@ -91,7 +91,7 @@ test('real image and MiniMax audio/video engines run end-to-end through own tool
   await gen.store.read()
 
   // 1. Image generation through real executeImageApi.
-  const imgOut = await tools.get('image_generate').execute({ prompt: '一只戴草帽的猫', size: '1024x1024', output_count: 1, output_index: 1 }, {})
+  const imgOut = await tools.get('image_generate').execute({ prompt: '一只戴草帽的猫', size: '1024x1024', output_count: 1, output_index: 1, preferences: { skipped: true } }, {})
   const imgSaved = await readFile(imgOut.path)
   assert.deepEqual(imgSaved, TINY_PNG)
   const imgReq = httpCalls.find(c => c.method === 'POST' && !c.url.includes('video') && !c.url.includes('t2a'))
@@ -102,7 +102,7 @@ test('real image and MiniMax audio/video engines run end-to-end through own tool
   assert.ok(JSON.stringify(imgBody).includes('草帽'))
 
   // 2. MiniMax speech through real generateMedia -> hex decode -> saved mp3 -> presentationMeta -> HTTP route.
-  const audioOut = await tools.get('audio_generate').execute({ prompt: '今天天气真好', model: 'speech-2.8-hd', output_count: 1, output_index: 1 }, {})
+  const audioOut = await tools.get('audio_generate').execute({ prompt: '今天天气真好', model: 'speech-2.8-hd', output_count: 1, output_index: 1, preferences: { skipped: true } }, {})
   assert.deepEqual(await readFile(audioOut.path), MP3_BYTES)
   const aMeta = tools.get('audio_generate').output.presentationMeta({}, audioOut)
   assert.equal(aMeta.dshMultimodalMedia.kind, 'audio')
@@ -120,7 +120,7 @@ test('real image and MiniMax audio/video engines run end-to-end through own tool
   assert.deepEqual(Buffer.concat(streamRes.out.body), MP3_BYTES.subarray(0, 3))
 
   // 3. MiniMax H3 video submit -> poll -> cross-origin CDN download (no auth leak) -> saved mp4.
-  const vidOut = await tools.get('video_generate').execute({ prompt: '海浪拍打礁石', model: 'MiniMax-H3', output_count: 1, output_index: 1 }, {})
+  const vidOut = await tools.get('video_generate').execute({ prompt: '海浪拍打礁石', model: 'MiniMax-H3', output_count: 1, output_index: 1, preferences: { skipped: true } }, {})
   assert.deepEqual(await readFile(vidOut.path), MP4_BYTES)
   const vMeta = tools.get('video_generate').output.presentationMeta({}, vidOut)
   assert.equal(vMeta.dshMultimodalMedia.kind, 'video')

@@ -252,7 +252,270 @@ function invocationKey(exec, tool) {
   return tool + ':' + (exec.agent.session.header?.id || exec.agent.session.id || '') + ':' + callId
 }
 
-export function createGenerationTools(ctx, { store, settingsMemory, authorizeOutput, signer, options = {} }) {
+const BACKGROUND_HINT = '已提交后台生成，完成后会自动通知；可用 job_output(job_id, wait:true) 等待，job_kill 取消'
+const BACKGROUND_DESCRIPTION = ' Runs in background: returns status "running" and jobId immediately, and delivers the result automatically when done (use job_output with wait:true to wait, or job_kill to cancel).'
+const APPROVAL_DESCRIPTION = ' 每次执行前会请求用户审批（列出模型与具体参数；免确认的免费模型除外，如小米 MiMo TTS）。'
+const PREFERENCES_DESCRIPTION = '用户对生成前问题的回答摘要（画幅/分辨率/风格/数量/提示词等）；首次调用省略，工具会返回提问规则；提问后带上它重新调用。用户已明确全部偏好或要求直接生成时传 { skipped: true }。'
+const preferencesParameter = { type: 'object', additionalProperties: true, description: PREFERENCES_DESCRIPTION }
+
+function hasPreferences(args) {
+  const p = args?.preferences
+  return Boolean(p && typeof p === 'object' && !Array.isArray(p) && Object.keys(p).length > 0)
+}
+
+function qOption(label, description) { return { label, description: description || label + ' 选项' } }
+function qItem(id, header, labels, questionText) {
+  return { id, header, question: questionText || '请选择' + header, options: labels.map(l => qOption(l)), multi_select: false }
+}
+function promptQuestionLabels(editSimple) {
+  return editSimple
+    ? ['自动扩写（推荐）', '我提供原文', '保留原话']
+    : ['按我的需求自动扩写（推荐）', '我提供原文（请在自定义回答填写）', '保留原话不优化']
+}
+
+const IMAGE_SIZE_TABLE = {
+  '1K': { '1:1': '1024x1024', '3:4': '1024x1365', '4:3': '1365x1024', '16:9': '1280x720', '9:16': '720x1280' },
+  '2K': { '1:1': '2048x2048', '3:4': '1536x2048', '4:3': '2048x1536', '16:9': '2048x1152', '9:16': '1152x2048' },
+  '4K': { '1:1': '4096x4096', '3:4': '3072x4096', '4:3': '4096x3072', '16:9': '4096x2304', '9:16': '2304x4096' },
+}
+
+function buildQuestionRules(toolName) {
+  const mediaKind = toolName.startsWith('image_') ? 'image' : toolName.startsWith('audio_') ? 'audio' : 'video'
+  const instructionsBase = '请先调用 ask_user_question 工具向用户提出 questions 中的问题（每题 multi_select=false；可依用户需求调整措辞与选项，用户已明确的项目可省略），把回答并入参数（如 aspect/resolution 映射成 size 或 options、duration 映射成 options.duration、style 写入提示词或 options、count 决定数量或 tasks 等），并携带非空 preferences 对象重新调用本工具。若用户已明确全部偏好或要求直接生成，可传 preferences:{ skipped:true } 跳过提问。'
+  let questions
+  let sizeTable
+  let instructions = instructionsBase
+  if (toolName === 'image_generate') {
+    questions = [
+      qItem('aspect', '画幅', ['1:1 方图（推荐）', '3:4 竖图', '4:3 横图', '16:9 横屏', '9:16 竖屏']),
+      qItem('resolution', '分辨率', ['1K（推荐）', '2K', '4K']),
+      qItem('style', '风格', ['写实摄影（推荐）', '电影感胶片', '插画 / 动漫', '3D 渲染', '极简扁平']),
+      qItem('count', '数量', ['1 张（推荐）', '2 张', '3 张', '4 张']),
+      qItem('prompt', '提示词', promptQuestionLabels(false), '提示词如何处理？'),
+    ]
+    sizeTable = IMAGE_SIZE_TABLE
+    instructions += ' 参考 sizeTable 将分辨率与画幅组合换算成 size（如 2K 3:4 → 1536x2048，1K 1:1 → 1024x1024，4K 16:9 → 4096x2304）。'
+  } else if (toolName === 'image_edit') {
+    questions = [
+      qItem('scope', '改动幅度', ['只改指定部分（推荐）', '中度调整', '大幅重绘']),
+      qItem('count', '数量', ['1 张（推荐）', '2 张']),
+      qItem('prompt', '提示词', promptQuestionLabels(false), '提示词如何处理？'),
+    ]
+  } else if (toolName === 'video_generate') {
+    questions = [
+      qItem('aspect', '画幅', ['16:9 横屏（推荐）', '9:16 竖屏', '1:1 方图', '4:3', '3:4']),
+      qItem('resolution', '分辨率', ['768P（推荐）', '2K']),
+      qItem('duration', '时长', ['6 秒（推荐）', '10 秒', '15 秒']),
+      qItem('style', '风格', ['电影感写实（推荐）', '动画', '纪录片', '广告质感']),
+      qItem('audio', '是否含音频', ['含音频（推荐）', '静音']),
+    ]
+  } else if (toolName === 'video_edit') {
+    questions = [
+      qItem('scope', '改动幅度', ['只改指定部分（推荐）', '中度调整', '大幅重绘']),
+      qItem('count', '数量', ['1 个（推荐）', '2 个']),
+      qItem('prompt', '提示词', promptQuestionLabels(true), '提示词如何处理？'),
+    ]
+  } else if (toolName === 'audio_generate') {
+    questions = [
+      qItem('style', '风格/情绪', ['轻快（推荐）', '舒缓', '史诗', '悬疑', '温暖治愈']),
+      qItem('duration', '时长', ['30 秒（推荐）', '15 秒', '60 秒']),
+      qItem('vocal', '人声', ['纯音乐（推荐）', '带人声']),
+      qItem('count', '数量', ['1 个（推荐）', '2 个']),
+    ]
+    instructions += ' 若当前是 TTS 语音模型，可改问 voice 音色（冰糖（推荐）/茉莉/苏打/白桦/Mia/Chloe/Milo/Dean）与 tone 语气（自然（推荐）/温柔/活泼/沉稳），并省略 duration/vocal 两问。'
+  } else {
+    questions = [
+      qItem('scope', '改动幅度', ['只改指定部分（推荐）', '中度调整', '大幅重绘']),
+      qItem('count', '数量', ['1 个（推荐）', '2 个']),
+      qItem('prompt', '提示词', promptQuestionLabels(true), '提示词如何处理？'),
+    ]
+  }
+  return {
+    kind: mediaKind,
+    tool: toolName,
+    questions,
+    instructions,
+    ...(sizeTable ? { sizeTable } : {}),
+    example: { preferences: { ...(questions[0] ? { [questions[0].id]: questions[0].options[0].label } : {}), note: '填写用户回答摘要或传 { skipped: true }' } },
+  }
+}
+
+function needsQuestionsResult(mediaKind, toolName, args) {
+  if (hasPreferences(args)) return null
+  return {
+    status: 'needs_questions',
+    kind: mediaKind,
+    tool: toolName,
+    rules: buildQuestionRules(toolName),
+    note: '请先调用 ask_user_question 向用户提出 rules.questions 中的问题（可依用户需求调整措辞/选项；用户已明确的项目可省略），得到回答后把结果并入参数并带上 preferences 对象重新调用本工具。',
+  }
+}
+
+function resolveJobsService(ctx) {
+  try {
+    const jobs = typeof ctx.get === 'function' ? ctx.get('jobs') : ctx.jobs
+    if (jobs) return jobs
+  } catch {}
+  try { return ctx.jobs } catch { return undefined }
+}
+
+function runningRenderText(value) {
+  if (value?.count > 1) return '已提交 ' + value.count + ' 个并发生成任务（jobId：' + String(value?.jobId || '') + '，模型：' + String(value?.model || '') + '）。' + (value?.hint || BACKGROUND_HINT)
+  return '已提交后台生成任务（jobId：' + String(value?.jobId || '') + '，模型：' + String(value?.model || '') + '）。' + (value?.hint || BACKGROUND_HINT) + '。'
+}
+
+function imageResultText(ctx, signer, value) {
+  return '![' + String.fromCharCode(29983, 25104, 22270, 29255) + '](' + fileUrl(ctx, signer, value.path) + ')\n生成图片本地路径：' + value.path
+}
+
+function mediaResultText(signer, label, value) {
+  const lines = [label + '本地路径：' + value.path]
+  lines.push('链接：' + API_PREFIX + '/files/' + encodeURIComponent(signer.sign(value.path)))
+  if (value.durationSeconds > 0) lines.push('时长：' + value.durationSeconds + ' 秒')
+  return lines.join('\n')
+}
+
+function batchImageResultText(ctx, signer, value) {
+  const lines = ['已生成 ' + value.succeeded + '/' + value.total + ' 张图片']
+  value.items.forEach((item, i) => {
+    if (item.ok && item.payload?.path) lines.push(imageResultText(ctx, signer, item.payload))
+    else lines.push('任务 ' + (i + 1) + ' 失败：' + (item.error || '未知错误'))
+  })
+  return lines.join('\n')
+}
+
+function batchMediaResultText(signer, label, unitWord, value) {
+  const lines = ['已生成 ' + value.succeeded + '/' + value.total + ' ' + unitWord]
+  value.items.forEach((item, i) => {
+    if (item.ok && item.payload?.path) lines.push(mediaResultText(signer, label, item.payload))
+    else lines.push('任务 ' + (i + 1) + ' 失败：' + (item.error || '未知错误'))
+  })
+  return lines.join('\n')
+}
+
+function shortErrorText(error, max = 300) {
+  const status = Number(error?.status || error?.statusCode || 0)
+  const raw = String(error?.message || error || '未知错误').replace(/\s+/g, ' ').trim()
+  return ((status ? 'HTTP ' + status + '：' : '') + raw).slice(0, max)
+}
+
+const MAX_BATCH_TASKS = 8
+const tasksParameter = {
+  type: 'array', minItems: 1, maxItems: MAX_BATCH_TASKS,
+  items: { type: 'object', additionalProperties: true },
+  description: '一次提交多个独立生成任务（1-8 个），每项接受该工具的单任务字段（prompt/size/quality/params/negative_prompt/images/audios/videos/image_mode/options/model/inspect_result 等）；提供 tasks 时忽略 output_count/output_index/batch_confirmation；所有任务并发执行，返回一个 jobId。',
+}
+
+/** Returns null for single-task execution, or an array of per-task arg objects for batch execution. */
+function normalizeBatchArgs(args) {
+  if (args?.tasks !== undefined) {
+    if (!Array.isArray(args.tasks) || args.tasks.length < 1 || args.tasks.length > MAX_BATCH_TASKS) {
+      throw new Error('tasks 必须是 1 到 ' + MAX_BATCH_TASKS + ' 个任务对象组成的数组。')
+    }
+    for (const item of args.tasks) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('tasks 的每一项必须是对象（该工具的单任务参数字段）。')
+    }
+    return args.tasks.map(item => ({ ...item }))
+  }
+  const count = args?.output_count
+  if (count !== undefined && (!Number.isSafeInteger(count) || count < 1 || count > MAX_BATCH_TASKS)) {
+    throw new Error('output_count 必须是 1 到 ' + MAX_BATCH_TASKS + ' 之间的整数（默认 1）。')
+  }
+  if (Number.isSafeInteger(count) && count >= 2) {
+    const base = { ...args }
+    delete base.output_count; delete base.output_index; delete base.batch_confirmation; delete base.tasks
+    return Array.from({ length: count }, () => ({ ...base }))
+  }
+  return null
+}
+
+function summarizeBatch(items, total) {
+  return { items, total, succeeded: items.filter(item => item.ok).length }
+}
+
+function batchJobOutcome(value, text) {
+  if (value.succeeded > 0) return { status: 'completed', result: text }
+  const firstErr = value.items.find(item => !item.ok)?.error || '批量任务全部失败'
+  return { status: 'failed', detail: String(firstErr).slice(0, 200), result: text }
+}
+
+function failureOutcome(error, action) {
+  const short = shortErrorText(error, 300)
+  return {
+    status: 'failed',
+    detail: short,
+    result: action + '失败：' + short,
+  }
+}
+
+/**
+ * Start an upstream+save task on the DSH jobs registry and return immediately with a running handle.
+ * Returns null when jobs/tool-jobs are unavailable or admission is refused, so the caller runs the
+ * original synchronous path unchanged.
+ */
+function startMediaBackground({ ctx, log, exec, mediaKind, action, model, prompt, timeoutMs, progress, submitWork, formatResult, count, hintText, labelText, descriptionText, mapOutcome }) {
+  const jobs = resolveJobsService(ctx)
+  const owner = exec?.agent?.id
+  if (!jobs || typeof jobs.start !== 'function' || !owner) return null
+  const controller = new AbortController()
+  let cancelled = false
+  let cancelReason = ''
+  const summary = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 60)
+  const label = action + ' · ' + String(model || '') + (summary ? ' · ' + summary : '')
+  let startedId
+  try {
+    startedId = jobs.start({
+      kind: 'media-generation',
+      label: labelText || label,
+      description: descriptionText || action + '（后台媒体生成任务）',
+      owner,
+      toolCall: { callId: exec.callId, rootCallId: exec.rootCallId ?? exec.callId },
+      outputLimitBytes: 65536,
+      run(job) {
+        try { job.updateProgress?.(progress) } catch {}
+        const signal = makeSignal({ signal: controller.signal }, timeoutMs)
+        const done = (async () => {
+          try {
+            const value = await submitWork(signal, job)
+            if (mapOutcome) return mapOutcome(value)
+            return { status: 'completed', result: formatResult(value) }
+          } catch (error) {
+            if (cancelled || controller.signal.aborted) {
+              return { status: 'killed', detail: cancelReason || '生成任务已取消' }
+            }
+            return failureOutcome(error, action)
+          }
+        })()
+        return {
+          cancel(reason) {
+            if (cancelled) return
+            cancelled = true
+            cancelReason = typeof reason === 'string' && reason.trim() ? reason.trim() : '生成任务已取消'
+            try { controller.abort() } catch {}
+          },
+          done,
+        }
+      },
+    })
+  } catch (error) {
+    try { controller.abort() } catch {}
+    try { log('media background job unavailable, running synchronously: ' + (error?.message || String(error))) } catch {}
+    return null
+  }
+  const jobId = typeof startedId === 'string' ? startedId : startedId?.id != null ? String(startedId.id) : ''
+  if (!jobId) return null
+  return { status: 'running', jobId, kind: mediaKind, model: String(model || ''), ...(count ? { count } : {}), hint: hintText || BACKGROUND_HINT }
+}
+
+async function recordPricingUsage(pricing, log, payload) {
+  if (!pricing || typeof pricing.recordUsage !== 'function') return
+  try { await pricing.recordUsage(payload) } catch (error) {
+    try { log('pricing recordUsage failed: ' + (error?.message || String(error))) } catch {}
+  }
+}
+
+export function createGenerationTools(ctx, { store, settingsMemory, authorizeOutput, signer, options = {}, pricing: pricingOption }) {
+  const pricing = pricingOption || options.pricing
   const log = options.log || (() => {})
   const fetchImpl = options.fetch || globalThis.fetch
   const calls = createCallRegistry()
@@ -351,6 +614,8 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
   }
 
   async function executeImage(kind, args, exec) {
+    const preGate = needsQuestionsResult('image', kind === 'edit' ? 'image_edit' : 'image_generate', args)
+    if (preGate) return preGate
     const config = await store.read()
     const defaults = imageDefaultsOf(config)
     const run = async () => {
@@ -358,15 +623,18 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
       if (handoff) return handoff
       const authorization = authorizeOutput('image', args, exec, defaults.outputLimit !== false)
       if (authorization.warning) return authorization.warning
-      const picked = pickImage(config, kind, args)
-      return authorization.submit(async () => {
+      const batchTasks = normalizeBatchArgs(args)
+      const cwd = sessionCwd(ctx, exec)
+      const prepareOne = async (taskArgs) => {
+        const picked = pickImage(config, kind, taskArgs)
         const { provider, model, caps } = picked
         const mDefaults = defaultsForModel(defaults, picked.rawProvider || provider, model)
         const preset = selectedPromptPreset(mDefaults)
-        const prompt = preset ? renderPresetPrompt(preset, args.prompt) : String(args?.prompt || '').trim()
+        const prompt = preset ? renderPresetPrompt(preset, taskArgs.prompt) : String(taskArgs?.prompt || '').trim()
         if (preset && !prompt) throw new Error('当前预设包含 {prompt}，请在 prompt 中传入要填充的内容。')
         if (!prompt) throw new Error('prompt 不能为空。')
-        const negativePrompt = preset ? '' : String(args?.negative_prompt || '').trim()
+        const negativePrompt = preset ? '' : String(taskArgs?.negative_prompt || '').trim()
+        if (kind === 'edit' && (!Array.isArray(taskArgs.images) || !taskArgs.images.length)) throw new Error('图片编辑至少需要 1 张参考图（images）。')
         const { apiKey } = await store.resolveImageCredential(picked.rawProvider || provider)
         if (!apiKey && !provider.optionalKey && provider.auth?.mode !== 'none') {
           throw new Error('生图提供商「' + (provider.name || provider.id) + '」缺少 API Key，请在设置或凭据库配置后重试。')
@@ -374,46 +642,79 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
         const qualityFixed = mDefaults.quality && mDefaults.quality !== 'auto'
         let quality
         if (qualityFixed) quality = mDefaults.quality
-        else if (args.quality && args.quality !== 'auto') {
-          if (caps.qualityOptions?.length && !caps.qualityOptions.includes(args.quality)) throw settingsMismatch('当前模型不支持质量档位 ' + String(args.quality).slice(0, 32) + '。可选：' + caps.qualityOptions.join(' / '))
-          quality = args.quality
+        else if (taskArgs.quality && taskArgs.quality !== 'auto') {
+          if (caps.qualityOptions?.length && !caps.qualityOptions.includes(taskArgs.quality)) throw settingsMismatch('当前模型不支持质量档位 ' + String(taskArgs.quality).slice(0, 32) + '。可选：' + caps.qualityOptions.join(' / '))
+          quality = taskArgs.quality
         }
         const sizeModeFixed = mDefaults.auto === false
         let size
         if (sizeModeFixed) size = String(mDefaults.preset || (String(mDefaults.width || 1024) + 'x' + String(mDefaults.height || 1024)))
-        else size = String(args.size || '').trim() || undefined
-        const cwd = sessionCwd(ctx, exec)
-        let images = []
-        if (kind === 'edit') {
-          if (!Array.isArray(args.images) || !args.images.length) throw new Error('图片编辑至少需要 1 张参考图（images）。')
-          images = await loadImageReferences(args.images, cwd, fetchImpl, exec?.signal)
-        }
-        const signal = makeSignal(exec, 360000)
-        const result = await runImageApi({
-          kind, provider, model, apiKey, prompt, negativePrompt: negativePrompt || undefined,
-          size, quality, images, params: args.params, signal, fetch: fetchImpl,
-          onProgress: p => { try { options.onProgress?.(exec, p) } catch {} },
-        })
-        const saved = await saveImageBytes(result, defaults, cwd, store.directory, model)
-        const payload = { path: saved.file, model: saved.model }
-        if (cwd && saved.file.startsWith(path.resolve(cwd) + path.sep)) payload.workspaceFile = true
-        for (const key of ['size', 'generated', 'original', 'note', 'jobId']) if (result?.[key]) payload[key] = result[key]
-        if (defaults.proactiveRead === true) {
-          try {
-            const attachments = ctx.get?.('attachments')
-            if (typeof attachments?.saveImage === 'function') {
-              const ref = await attachments.saveImage({ data: result.bytes, mediaType: saved.mime, name: path.basename(saved.file) })
-              if (ref?.attachmentId) payload.image = {
-                attachmentId: String(ref.attachmentId), mediaType: ref.mediaType, bytes: ref.bytes, width: ref.width, height: ref.height,
-                ...(ref.name !== undefined ? { name: String(ref.name) } : {}),
-                ...(ref.originalDimensions ? { originalDimensions: { width: ref.originalDimensions.width, height: ref.originalDimensions.height } } : {}),
+        else size = String(taskArgs.size || '').trim() || undefined
+        const run = async (signal, job) => {
+          let images = []
+          if (kind === 'edit') images = await loadImageReferences(taskArgs.images, cwd, fetchImpl, signal)
+          const result = await runImageApi({
+            kind, provider, model, apiKey, prompt, negativePrompt: negativePrompt || undefined,
+            size, quality, images, params: taskArgs.params, signal, fetch: fetchImpl,
+            onProgress: p => { try { options.onProgress?.(exec, p) } catch {} },
+          })
+          const saved = await saveImageBytes(result, defaults, cwd, store.directory, model)
+          const payload = { path: saved.file, model: saved.model }
+          if (cwd && saved.file.startsWith(path.resolve(cwd) + path.sep)) payload.workspaceFile = true
+          for (const key of ['size', 'generated', 'original', 'note', 'jobId']) if (result?.[key]) payload[key] = result[key]
+          if (defaults.proactiveRead === true) {
+            try {
+              const attachments = ctx.get?.('attachments')
+              if (typeof attachments?.saveImage === 'function') {
+                const ref = await attachments.saveImage({ data: result.bytes, mediaType: saved.mime, name: path.basename(saved.file) })
+                if (ref?.attachmentId) payload.image = {
+                  attachmentId: String(ref.attachmentId), mediaType: ref.mediaType, bytes: ref.bytes, width: ref.width, height: ref.height,
+                  ...(ref.name !== undefined ? { name: String(ref.name) } : {}),
+                  ...(ref.originalDimensions ? { originalDimensions: { width: ref.originalDimensions.width, height: ref.originalDimensions.height } } : {}),
+                }
               }
-            }
-          } catch { log('generated image attach failed') }
+            } catch { log('generated image attach failed') }
+          }
+          if (!job) presentFile(exec, saved.file, 'AI 生成图片')
+          await recordPricingUsage(pricing, log, { toolName: kind === 'edit' ? 'image_edit' : 'image_generate', args: taskArgs, providerId: (picked.rawProvider || provider)?.id || '', modelId: model, result: payload, jobId: job?.id, status: 'completed' })
+          return payload
         }
-        presentFile(exec, saved.file, 'AI 生成图片')
-        return payload
-      }, { provider: picked.provider, model: picked.model })
+        return { taskArgs, provider, model, prompt, run }
+      }
+      const action = kind === 'edit' ? '编辑图片' : '生成图片'
+      if (!batchTasks) {
+        const single = await prepareOne(args)
+        const running = startMediaBackground({
+          ctx, log, exec, mediaKind: 'image', action, model: single.model, prompt: single.prompt, timeoutMs: 360000,
+          progress: (kind === 'edit' ? '图像编辑中 · ' : '图像生成中 · ') + single.model,
+          submitWork: (signal, job) => authorization.submit(() => single.run(signal, job), { provider: single.provider, model: single.model }),
+          formatResult: value => imageResultText(ctx, signer, value),
+        })
+        if (running) return running
+        return authorization.submit(() => single.run(makeSignal(exec, 360000), undefined), { provider: single.provider, model: single.model })
+      }
+      const prepared = await Promise.all(batchTasks.map(prepareOne))
+      const n = prepared.length
+      const runBatch = async (signal, job) => {
+        const settled = await Promise.allSettled(prepared.map(p => p.run(signal, job)))
+        const items = settled.map(r => r.status === 'fulfilled' ? { ok: true, payload: r.value } : { ok: false, error: shortErrorText(r.reason) })
+        return summarizeBatch(items, n)
+      }
+      const batchText = value => batchImageResultText(ctx, signer, value)
+      const running = startMediaBackground({
+        ctx, log, exec, mediaKind: 'image', action, model: prepared[0].model,
+        prompt: n + ' 个任务：' + prepared[0].prompt, timeoutMs: 360000,
+        progress: action + '中 · ' + n + ' 个任务并发',
+        labelText: action + ' ×' + n + ' · ' + prepared[0].model + ' · ' + n + ' 个任务',
+        descriptionText: action + '（批量 ' + n + ' 个并发任务）',
+        count: n,
+        hintText: '已同时提交 ' + n + ' 个任务，完成后自动通知；可用 job_kill 取消整批，或 job_output 查看结果',
+        submitWork: (signal, job) => runBatch(signal, job),
+        formatResult: batchText,
+        mapOutcome: value => batchJobOutcome(value, batchText(value)),
+      })
+      if (running) return running
+      return runBatch(makeSignal(exec, 360000), undefined)
     }
     return calls.run(invocationKey(exec, kind === 'edit' ? 'image_edit' : 'image_generate'), JSON.stringify(args || {}), run)
   }
@@ -483,17 +784,30 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
 
   const imageOutput = {
     schema: {
-      type: 'object', additionalProperties: true, required: ['path'],
+      type: 'object', additionalProperties: true,
       properties: {
         path: { type: 'string' }, workspaceFile: { type: 'boolean' }, model: { type: 'string' },
         size: { type: 'string' }, generated: { type: 'string' }, original: { type: 'string' }, note: { type: 'string' },
         batch_confirmation: { type: 'string' }, jobId: { type: 'string' }, needsSettings: { type: 'boolean' }, settings: { type: 'object' },
+        status: { type: 'string' }, kind: { type: 'string' }, hint: { type: 'string' }, rules: { type: 'object' }, tool: { type: 'string' }, count: { type: 'number' }, total: { type: 'number' }, succeeded: { type: 'number' }, items: { type: 'array' },
       },
     },
     presentationMeta(_args, result) {
-      return result?.path && !result.needsSettings ? { dshMultimodalImage: { path: result.path, url: fileUrl(ctx, signer, result.path) } } : null
+      return result?.path && !result.needsSettings && result.status !== 'running' ? { dshMultimodalImage: { path: result.path, url: fileUrl(ctx, signer, result.path) } } : null
     },
     render(_args, value) {
+      if (value?.status === 'needs_questions') return [{ type: 'text', text: JSON.stringify(value) }]
+      if (value?.status === 'running') return [{ type: 'text', text: runningRenderText(value) }]
+      if (Array.isArray(value?.items)) {
+        const blocks = [{ type: 'text', text: '已生成 ' + value.succeeded + '/' + value.total + ' 张图片' }]
+        value.items.forEach((item, i) => {
+          if (item?.ok && item.payload?.path) {
+            blocks.push({ type: 'text', text: '![' + String.fromCharCode(29983, 25104, 22270, 29255) + '](' + fileUrl(ctx, signer, item.payload.path) + ')' })
+            blocks.push({ type: 'text', text: '生成图片本地路径：' + item.payload.path })
+          } else blocks.push({ type: 'text', text: '任务 ' + (i + 1) + ' 失败：' + (item?.error || '未知错误') })
+        })
+        return blocks
+      }
       if (value?.batch_confirmation || value?.needsSettings) return [{ type: 'text', text: JSON.stringify(value) }]
       const blocks = []
       if (value?.path) blocks.push({ type: 'text', text: '![' + String.fromCharCode(29983, 25104, 22270, 29255) + '](' + fileUrl(ctx, signer, value.path) + ')' })
@@ -507,6 +821,8 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
 
   const commonImageProps = {
     ...outputParameters,
+    tasks: tasksParameter,
+    preferences: preferencesParameter,
     prompt: { type: 'string', description: 'Final prompt (or only the slot content when settings.promptPreset.template is present; omit prompt for a fixed preset without template). Preserve exact quoted in-image text and constraints.' },
     negative_prompt: { type: 'string', description: 'Optional elements to avoid, only for models that support negative prompts and when prompt presets are not active.' },
     size: { type: 'string', description: 'Size like "1024x1536", an accepted aspect or tier, only when settings.sizeMode is "auto". Omit in fixed size mode.' },
@@ -524,7 +840,7 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
       outputLimitDescription,
       'Model selection is controlled by the user: in Model Auto (settings.model === "auto"), pass model from settings.models; in fixed model mode omit model. provider, when passed, must match the active provider. Size and quality arguments are honored only in their auto modes (sizeMode / qualityMode); fixed values always win.',
       'When promptOptimization is true, write a clear prompt in the active model family dialect (subject, action, environment, composition, lighting, style as appropriate; follow settings.hint and promptPreset). When promptOptimization is false or a fixed preset applies, keep the user wording / preset template without creative expansion.',
-      'With settings.promptPreset.template present, pass only the {prompt} slot content; with a fixed preset template (no {prompt}), omit prompt. On success return the Markdown image line or local path cleanly; never claim to have inspected the result unless the user asks and you actually read it with read_image.',
+      'With settings.promptPreset.template present, pass only the {prompt} slot content; with a fixed preset template (no {prompt}), omit prompt. On success return the Markdown image line or local path cleanly; never claim to have inspected the result unless the user asks and you actually read it with read_image.' + BACKGROUND_DESCRIPTION + APPROVAL_DESCRIPTION,
     ].join(' '),
     parameters: { type: 'object', additionalProperties: false, properties: { ...commonImageProps } },
     output: imageOutput, timeoutMs: 360000,
@@ -537,7 +853,7 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
       'Before first use in a chat, read image_settings. A needsSettings result submits nothing; apply the settings update and call again on a later step.',
       outputLimitDescription,
       'Pass 1 to 16 reference images in images (absolute local paths or http(s) URLs). Refer to them in order as 图1/图2 in the edit prompt, stating exactly what changes and what must stay unchanged. Respect fixed model/size/quality settings; in Model Auto omit model to use the first edit-capable candidate or choose one in editModelIndexes. provider must match the active provider if supplied.',
-      'When promptOptimization is true, describe the edit clearly in the model dialect; when false, keep the user instruction wording. Do not describe changes you did not make. On success return the Markdown image line or local path cleanly; do not judge the output unless explicitly asked (use read_image if asked).',
+      'When promptOptimization is true, describe the edit clearly in the model dialect; when false, keep the user instruction wording. Do not describe changes you did not make. On success return the Markdown image line or local path cleanly; do not judge the output unless explicitly asked (use read_image if asked).' + BACKGROUND_DESCRIPTION + APPROVAL_DESCRIPTION,
     ].join(' '),
     parameters: {
       type: 'object', additionalProperties: false,
@@ -606,17 +922,18 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
         isVideo && editing ? 'Pass ordered reference images in images (local absolute paths or HTTP(S) URLs) or reference videos in videos. Use image_mode ("first_frame", "first_last_frames", or "reference") for the role of the images; describe what moves and what stays consistent.' : '',
         !isVideo && editing ? 'Pass ordered HTTP(S) reference audio URLs in audios (respecting settings.audioReference maxCount when present). When audioType is speech, prompt is the transcript to synthesize; follow promptGuide for supported delivery and emotion cues.' : '',
         !isVideo && !editing ? 'When settings.audioType is speech, prompt is the exact text to speak; for music or sound effects describe style, mood, instruments and structure as promptGuide suggests. To listen to existing audio use read_audio.' : '',
-        'Choose values for Auto parameters listed in settings.options via options; leave fixed settings out. Report unresolved failures verbatim. On success DSH delivers the file/player; only analyze the output when the user explicitly asks (set inspect_result true to get its path, then read with read_video/read_audio or ffmpeg + read_image when native media input is unsupported). Do not open, transcribe, or critique the result on your own initiative.',
+        'Choose values for Auto parameters listed in settings.options via options; leave fixed settings out. Report unresolved failures verbatim. On success DSH delivers the file/player; only analyze the output when the user explicitly asks (set inspect_result true to get its path, then read with read_video/read_audio or ffmpeg + read_image when native media input is unsupported). Do not open, transcribe, or critique the result on your own initiative.' + BACKGROUND_DESCRIPTION + APPROVAL_DESCRIPTION,
       ].filter(Boolean).join(' ')
 
       const tool = {
         name, description,
         parameters: {
           type: 'object', additionalProperties: false,
-          ...(!isVideo && editing ? { required: ['audios'] } : {}),
-          ...(isVideo && editing ? { anyOf: [{ required: ['images'] }, { required: ['videos'] }] } : {}),
+
           properties: {
             ...outputParameters,
+            tasks: tasksParameter,
+    preferences: preferencesParameter,
             prompt: { type: 'string', description: 'Prompt text, transcript (for speech), or {prompt} slot content for a prompt preset.' },
             model: { type: 'string', minLength: 1, maxLength: 256, description: 'Required in Model Auto (exact ID from settings.models); omit in fixed model mode.' },
             ...(!isVideo && editing ? { audios: { type: 'array', minItems: 1, maxItems: MAX_AUDIO_REFERENCES || 16, items: { type: 'string' }, description: 'Ordered HTTP(S) reference audio URLs.' } } : {}),
@@ -631,11 +948,11 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
         },
         output: {
           schema: {
-            type: 'object', additionalProperties: true, required: ['path'],
-            properties: { path: { type: 'string' }, model: { type: 'string' }, contentType: { type: 'string' }, durationSeconds: { type: 'number' }, batch_confirmation: { type: 'string' }, needsSettings: { type: 'boolean' }, settings: { type: 'object' }, note: { type: 'string' } },
+            type: 'object', additionalProperties: true,
+            properties: { path: { type: 'string' }, model: { type: 'string' }, contentType: { type: 'string' }, durationSeconds: { type: 'number' }, batch_confirmation: { type: 'string' }, needsSettings: { type: 'boolean' }, settings: { type: 'object' }, note: { type: 'string' }, status: { type: 'string' }, kind: { type: 'string' }, jobId: { type: 'string' }, hint: { type: 'string' }, rules: { type: 'object' }, tool: { type: 'string' }, count: { type: 'number' }, total: { type: 'number' }, succeeded: { type: 'number' }, items: { type: 'array' } },
           },
           presentationMeta(_args, result) {
-            if (!result?.path || result.needsSettings || result.batch_confirmation) return null
+            if (!result?.path || result.needsSettings || result.batch_confirmation || result.status === 'running') return null
             const token = signer.sign(result.path)
             return {
               dshMultimodalMedia: {
@@ -646,6 +963,19 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
             }
           },
           render(args, result) {
+            if (result?.status === 'needs_questions') return [{ type: 'text', text: JSON.stringify(result) }]
+            if (result?.status === 'running') return [{ type: 'text', text: runningRenderText(result) }]
+            if (Array.isArray(result?.items)) {
+              const blocks = [{ type: 'text', text: '已生成 ' + result.succeeded + '/' + result.total + ' ' + (isVideo ? '个视频' : '个音频') }]
+              result.items.forEach((item, i) => {
+                if (item?.ok && item.payload?.path) {
+                  if (args?.inspect_result === true) blocks.push({ type: 'text', text: JSON.stringify({ path: item.payload.path }) })
+                  else blocks.push({ type: 'text', text: spec.label + '本地路径：' + item.payload.path })
+                  if (item.payload.file) blocks.push({ type: 'file', attachment: item.payload.file })
+                } else blocks.push({ type: 'text', text: '任务 ' + (i + 1) + ' 失败：' + (item?.error || '未知错误') })
+              })
+              return blocks
+            }
             if (result?.needsSettings || result?.batch_confirmation) return [{ type: 'text', text: JSON.stringify(result) }]
             const blocks = []
             if (args?.inspect_result === true) blocks.push({ type: 'text', text: JSON.stringify({ path: result.path }) })
@@ -656,23 +986,27 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
         },
         timeoutMs: spec.timeoutMs,
         async execute(args, exec) {
-          const hasAudio = args?.audios !== undefined
-          const hasVisuals = args?.images !== undefined || args?.videos !== undefined
-          if (!editing && (hasAudio || hasVisuals || args?.image_mode !== undefined)) throw new Error('带参考素材请使用 ' + (isVideo ? 'video_edit' : 'audio_edit') + '。')
-          if (editing && (isVideo ? (!hasVisuals) : (!hasAudio || hasVisuals || args?.image_mode !== undefined))) {
-            throw new Error(isVideo ? '视频编辑需要 images 或 videos 作为参考。' : '音频编辑需要 audios 作为参考。')
+          const preGate = needsQuestionsResult(kind, name, args)
+          if (preGate) return preGate
+          const batchTasks = normalizeBatchArgs(args)
+          const checkMediaRefs = (a) => {
+            const hasAudio = a?.audios !== undefined
+            const hasVisuals = a?.images !== undefined || a?.videos !== undefined
+            if (!editing && (hasAudio || hasVisuals || a?.image_mode !== undefined)) throw new Error('带参考素材请使用 ' + (isVideo ? 'video_edit' : 'audio_edit') + '。')
+            if (editing && (isVideo ? (!hasVisuals) : (!hasAudio || hasVisuals || a?.image_mode !== undefined))) {
+              throw new Error(isVideo ? '视频编辑需要 images 或 videos 作为参考。' : '音频编辑需要 audios 作为参考。')
+            }
           }
+          if (!batchTasks) checkMediaRefs(args)
           const config = await store.read()
           const imageDefaults = imageDefaultsOf(config)
           const selection = await mediaSelectionFor(store, config, kind)
           selection.proactiveRead = imageDefaults.proactiveRead === true
           const activeModel = selection.activeModel
           const auto = activeModel === 'auto'
-          let requestedModel = ''
-          if (args?.model !== undefined) {
-            if (typeof args.model !== 'string' || !args.model.trim() || args.model.length > 256) throw mediaMismatch('Pass a nonempty model ID from the current selection.')
-            requestedModel = args.model.trim()
-          }
+          const outerModelValid = args?.model === undefined || (typeof args.model === 'string' && args.model.trim() && args.model.length <= 256)
+          if (!batchTasks && !outerModelValid) throw mediaMismatch('Pass a nonempty model ID from the current selection.')
+          const requestedModel = outerModelValid && typeof args?.model === 'string' ? args.model.trim() : ''
           let model = ''
           if (selection.provider) {
             if (auto) model = requestedModel && requestedModel !== 'auto' && selection.provider.models?.includes(requestedModel) ? requestedModel : ''
@@ -683,31 +1017,40 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
           const currentPayload = auto ? (selection.provider ? mediaCatalogView(selection, imageDefaults) : { configured: false, model: 'auto', hint: selection.issue })
             : viewDetail ? viewDetail.payload : { configured: false, model: activeModel, hint: selection.issue }
           const current = mediaSnapshot(currentPayload)
-          const presetPromptDetail = model && detailForExec(selection, model, imageDefaults)
-          const promptPreset = presetPromptDetail?.promptPreset || viewDetail?.promptPreset
-          const prompt = promptPreset ? renderPresetPrompt(promptPreset, args.prompt) : String(args?.prompt || '').trim()
           const cwd = sessionCwd(ctx, exec)
           const outputDir = path.join(cwd || path.join(store.directory, 'out'), spec.folder)
 
           const run = async () => {
             const handoff = mediaHandoff(kind, exec, current, selection.issue)
             if (handoff) return handoff
-            const authorization = authorizeOutput(kind, args, exec, selection.outputLimit !== false)
-            if (authorization.warning) return authorization.warning
-            return authorization.submit(async () => {
-              if (selection.issue) throw new Error(selection.issue)
-              if (!model) throw mediaMismatch(auto
-                ? (requestedModel ? 'Model Auto accepts only a model ID from the current provider catalog.' : 'Model Auto requires a model ID from settings.models.')
+            authorizeOutput(kind, args, exec, selection.outputLimit !== false)
+            if (selection.issue) throw new Error(selection.issue)
+            const prepareOne = async (taskArgs) => {
+              checkMediaRefs(taskArgs)
+              let taskRequestedModel = ''
+              if (taskArgs?.model !== undefined) {
+                if (typeof taskArgs.model !== 'string' || !taskArgs.model.trim() || taskArgs.model.length > 256) throw mediaMismatch('Pass a nonempty model ID from the current selection.')
+                taskRequestedModel = taskArgs.model.trim()
+              }
+              let taskModel = ''
+              if (selection.provider) {
+                if (auto) taskModel = taskRequestedModel && taskRequestedModel !== 'auto' && selection.provider.models?.includes(taskRequestedModel) ? taskRequestedModel : ''
+                else taskModel = !taskRequestedModel || taskRequestedModel === activeModel ? activeModel : ''
+              }
+              if (!taskModel) throw mediaMismatch(auto
+                ? (taskRequestedModel ? 'Model Auto accepts only a model ID from the current provider catalog.' : 'Model Auto requires a model ID from settings.models.')
                 : 'The user has fixed the model to ' + activeModel + '. Omit model to use that selection.')
-              const detail = mediaModelDetail(selection, model, imageDefaults)
+              const detail = mediaModelDetail(selection, taskModel, imageDefaults)
+              const promptPreset = detail.promptPreset || detailForExec(selection, taskModel, imageDefaults)?.promptPreset
+              const prompt = promptPreset ? renderPresetPrompt(promptPreset, taskArgs.prompt) : String(taskArgs?.prompt || '').trim()
               if (detail.promptPreset && !prompt) throw new Error('当前预设包含 {prompt}，请在 prompt 中传入要填充的内容。')
               validateMediaPrompt(prompt, detail.generatorId, detail.canonicalModel)
               const provider = selection.provider
               const missingCreds = (detail.preset?.credentials || []).filter(c => c && typeof c === 'object' && c.required && !selection.credentials?.[c.name]).map(c => c.name)
               if (missingCreds.length) throw new Error('Add the ' + missingCreds.join(', ') + ' credential for the active provider in settings.')
-              const sources = isVideo ? args?.images : undefined
-              const videoSources = isVideo ? args?.videos : undefined
-              const audioSources = !isVideo ? args?.audios : undefined
+              const sources = isVideo ? taskArgs?.images : undefined
+              const videoSources = isVideo ? taskArgs?.videos : undefined
+              const audioSources = !isVideo ? taskArgs?.audios : undefined
               const maxImg = VIDEO_IMAGE_MAX_COUNT || 16
               if (sources !== undefined && (!Array.isArray(sources) || !sources.length || sources.length > maxImg
                 || sources.some(s => typeof s !== 'string' || !(path.isAbsolute(s.trim()) || /^https?:\/\//i.test(s.trim()))))) {
@@ -721,25 +1064,62 @@ export function createGenerationTools(ctx, { store, settingsMemory, authorizeOut
                   throw new Error('请提供 HTTP(S) URL 形式的参考音频 audios。')
                 }
               }
-              const optionsValue = mergeCallOptions(detail, args.options)
-              const signal = makeSignal(exec, spec.timeoutMs - 5000)
-              const images = sources ? await loadImageReferences(sources, cwd, fetchImpl, signal) : undefined
-              const asset = await runGenerateMedia({
-                providerId: detail.protocolId || protocolOf(provider), model, schemaModel: model, audioType: detail.audioType,
-                prompt, baseUrl: detail.baseUrl || provider.baseUrl, apiKey: selection.apiKey || '', auth: provider.auth,
-                headers: detail.headersObject || {},
-                credentials: selection.credentials || {}, options: optionsValue, optionMappings: detail.optionMappings,
-                images: images || [], imageMode: args.image_mode, imageInput: detail.resolved.imageInput,
-                videos: videoSources || [], audios: audioSources || [], signal,
-                fetch: fetchImpl,
+              const optionsValue = mergeCallOptions(detail, taskArgs.options)
+              const work = async (signal, job) => {
+                const images = sources ? await loadImageReferences(sources, cwd, fetchImpl, signal) : undefined
+                const asset = await runGenerateMedia({
+                  providerId: detail.protocolId || protocolOf(provider), model: taskModel, schemaModel: taskModel, audioType: detail.audioType,
+                  prompt, baseUrl: detail.baseUrl || provider.baseUrl, apiKey: selection.apiKey || '', auth: provider.auth,
+                  headers: detail.headersObject || {},
+                  credentials: selection.credentials || {}, options: optionsValue, optionMappings: detail.optionMappings,
+                  images: images || [], imageMode: taskArgs.image_mode, imageInput: detail.resolved.imageInput,
+                  videos: videoSources || [], audios: audioSources || [], signal,
+                  fetch: fetchImpl,
+                })
+                const saved = await saveMediaAsset(outputDir, asset, kind)
+                const payload = { ...saved, model: taskModel }
+                if (asset.durationSeconds > 0) payload.durationSeconds = asset.durationSeconds
+                if (selection.proactiveRead) await attachMediaFile(ctx, payload, log)
+                if (!job) presentFile(exec, saved.path, 'AI ' + spec.label)
+                await recordPricingUsage(pricing, log, { toolName: name, args: taskArgs, providerId: provider?.id || '', modelId: taskModel, result: payload, jobId: job?.id, status: 'completed' })
+                return payload
+              }
+              return { model: taskModel, prompt, run: work }
+            }
+            const action = (editing ? '编辑' : '生成') + spec.label
+            if (!batchTasks) {
+              const single = await prepareOne(args)
+              const running = startMediaBackground({
+                ctx, log, exec, mediaKind: kind, action, model: single.model, prompt: single.prompt, timeoutMs: spec.timeoutMs - 5000,
+                progress: (editing ? spec.label + '编辑中 · ' : spec.label + '生成中 · ') + single.model,
+                submitWork: (signal, job) => single.run(signal, job),
+                formatResult: value => mediaResultText(signer, spec.label, value),
               })
-              const saved = await saveMediaAsset(outputDir, asset, kind)
-              const payload = { ...saved, model }
-              if (asset.durationSeconds > 0) payload.durationSeconds = asset.durationSeconds
-              if (selection.proactiveRead) await attachMediaFile(ctx, payload, log)
-              presentFile(exec, saved.path, 'AI ' + spec.label)
-              return payload
-            }, { provider: selection.provider, model: model || activeModel })
+              if (running) return running
+              return single.run(makeSignal(exec, spec.timeoutMs - 5000), undefined)
+            }
+            const prepared = await Promise.all(batchTasks.map(prepareOne))
+            const n = prepared.length
+            const runBatch = async (signal, job) => {
+              const settled = await Promise.allSettled(prepared.map(p => p.run(signal, job)))
+              const items = settled.map(r => r.status === 'fulfilled' ? { ok: true, payload: r.value } : { ok: false, error: shortErrorText(r.reason) })
+              return summarizeBatch(items, n)
+            }
+            const batchText = value => batchMediaResultText(signer, spec.label, isVideo ? '个视频' : '个音频', value)
+            const running = startMediaBackground({
+              ctx, log, exec, mediaKind: kind, action, model: prepared[0].model,
+              prompt: n + ' 个任务：' + prepared[0].prompt, timeoutMs: spec.timeoutMs - 5000,
+              progress: action + '中 · ' + n + ' 个任务并发',
+              labelText: action + ' ×' + n + ' · ' + prepared[0].model + ' · ' + n + ' 个任务',
+              descriptionText: action + '（批量 ' + n + ' 个并发任务）',
+              count: n,
+              hintText: '已同时提交 ' + n + ' 个任务，完成后自动通知；可用 job_kill 取消整批，或 job_output 查看结果',
+              submitWork: (signal, job) => runBatch(signal, job),
+              formatResult: batchText,
+              mapOutcome: value => batchJobOutcome(value, batchText(value)),
+            })
+            if (running) return running
+            return runBatch(makeSignal(exec, spec.timeoutMs - 5000), undefined)
           }
           const result = await calls.run(invocationKey(exec, name), JSON.stringify(args || {}), run)
           if (result?.path && args?.inspect_result !== true && selection.outputLimit !== false && args?.output_count === 1) {

@@ -203,7 +203,7 @@ async function setup(opts = {}) {
   return { mod, mini, ctx, slotsRegistered, calls, mountSlot, getWire: () => serverWire }
 }
 
-test('B: 独立「生成」侧边栏组挂载 + settings.models.footer 链接 + ← 模型设置双向跳转 + 甲 segmented 过滤', async () => {
+test('B: 独立「生成」侧边栏组挂载 + settings.models.footer 链接 + ← 模型设置双向跳转 + 模型/设置双选项卡 + kind segmented', async () => {
   const s = await setup({ locale: 'zh' })
   const sec = s.slotsRegistered.find(x => x.slotName === 'settings.section' && x.opts.id === 'dsh-multimodal-generation')
   assert.ok(sec, 'generation settings.section registered')
@@ -226,44 +226,54 @@ test('B: 独立「生成」侧边栏组挂载 + settings.models.footer 链接 + 
   await page.m.flush(1)
   click(findOne(page.m.tree(), n => n.props?.['data-gen-back-models']))
   assert.equal(backTarget, 'models', 'back link returns to Models section')
-  assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-settings-body'] === 'image'), 'starts on image tab from activeKind? default activeKind image')
-  // Top segmented 图像 | 音频 | 视频 switches model list kind filter
+  assert.equal(findOne(page.m.tree(), n => n.props?.['data-gen-tab'] === 'models').props['aria-selected'], true, 'default lands on models tab')
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-tab'] === 'settings'), 'settings tab exists')
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-tab-panel'] === 'models'), 'models panel shown')
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-settings-body'] === 'image'), 'starts on image kind')
   click(findOne(page.m.tree(), n => n.props?.['data-kind-segment'] === 'video'))
   await page.m.flush(2)
   assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-settings-body'] === 'video'))
-  assert.ok(findOne(page.m.tree(), n => n.props?.['data-model-card'] === 'vid1'), 'video model card shown in video tab')
-  assert.equal(findOne(page.m.tree(), n => n.props?.['data-model-card'] === 'img1'), undefined, 'image model card filtered out in video tab')
-  // 供应商摘要: 名称 · N 个模型（图像1/视频1）· 密钥灯
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-model-card'] === 'vid1'), 'video model row shown in video tab')
+  assert.equal(findOne(page.m.tree(), n => n.props?.['data-model-card'] === 'img1'), undefined, 'image model row filtered out in video kind')
   const provRow = findOne(page.m.tree(), n => n.props?.['data-provider-summary'])
   assert.ok(provRow)
   assert.ok(textOf(provRow).includes('MiniMax'))
   assert.ok(textOf(provRow).includes('2 个模型'))
   assert.ok(textOf(provRow).includes('图像1/视频1'))
   assert.ok(findOne(page.m.tree(), n => n.props?.['data-key-dot'] === 'configured'))
-  // 生成行为区底部 outputLimit + proactiveRead switches
+  click(findOne(page.m.tree(), n => n.props?.['data-gen-tab'] === 'settings'))
+  await page.m.flush(2)
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-tab-panel'] === 'settings'))
   assert.ok(findOne(page.m.tree(), n => n.props?.['data-switch'] === 'settings-outputLimit'))
   assert.ok(findOne(page.m.tree(), n => n.props?.['data-switch'] === 'settings-proactiveRead'))
 })
 
-test('B v2 契约: 模型卡单独设置格式渐进披露、全量参数、headers 与 v2 PUT providers/active/behavior 保留跨类型模型', async () => {
+test('B v2 契约: 原生编辑器内模型单独设置格式、全量参数、headers 与 v2 PUT providers/active/behavior 保留跨类型模型', async () => {
   const s = await setup({ locale: 'zh' })
   const page = s.mountSlot('settings.section', {}, 'dsh-multimodal-generation')
   await page.m.flush(4)
-  // Expand provider card -> provider form has no modelAdapter/baseUrl field
-  click(findOne(page.m.tree(), n => n.props?.['data-provider-row'] === 'mm'))
+  // Click explicit 编辑 button (not whole row) -> provider editor opens; Cancel closes back to rowCard
+  click(findOne(page.m.tree(), n => n.props?.['data-provider-edit'] === 'mm'))
   await page.m.flush(2)
   assert.ok(findOne(page.m.tree(), n => n.props?.['data-provider-form'] === 'mm'))
-  assert.equal(findOne(page.m.tree(), n => n.props?.['data-field'] === 'modelAdapter'), undefined, 'adapter moved out of provider form')
-  const keyInput = findOne(page.m.tree(), n => n.props?.['data-field'] === 'apiKey')
+  const cardOpen = findOne(page.m.tree(), n => n.props?.['data-provider-card'] === 'mm')
+  assert.ok(cardOpen.props.className.includes('mmgen-nat-rowCardOpen'), 'open card uses rowCardOpen class')
+  assert.equal(findOne(cardOpen, n => n.props?.['data-field'] === 'modelAdapter'), undefined, 'adapter moved out of provider form')
+  const keyInput = findOne(cardOpen, n => n.props?.['data-field'] === 'apiKey')
   assert.equal(keyInput.props.type, 'password')
   assert.equal(keyInput.props.value, '', 'password input never echoes key')
-  assert.ok(findOne(page.m.tree(), n => n.props?.['data-kv-editor'] === 'default-headers'))
+  assert.ok(findOne(cardOpen, n => n.props?.['data-kv-editor'] === 'default-headers'))
+  assert.ok(findOne(cardOpen, n => n.props?.['data-cancel-provider']) && findOne(cardOpen, n => n.props?.['data-apply-provider']), 'editor has Cancel & Apply buttons')
+  click(findOne(cardOpen, n => n.props?.['data-cancel-provider']))
+  await page.m.flush(2)
+  assert.equal(findOne(page.m.tree(), n => n.props?.['data-provider-form']), undefined, 'Cancel closes editor back to row card')
 
-  // Expand model img1: customFormat true -> adapter/url editors shown; full params shown
-  click(findOne(page.m.tree(), n => n.props?.['data-model-row'] === 'mm/img1'))
+  // Expand model img1 via model 编辑 button -> single model settings panel
+  click(findOne(page.m.tree(), n => n.props?.['data-model-edit'] === 'mm/img1'))
   await page.m.flush(2)
   let modelForm = findOne(page.m.tree(), n => n.props?.['data-model-form'] === 'mm/img1')
   assert.equal(modelForm.props['data-custom-format'], '1')
+  assert.ok(findOne(modelForm, n => n.props?.['data-field'] === 'modelDisplayName'), 'display name field present')
   assert.ok(findOne(modelForm, n => n.props?.['data-field'] === 'modelAdapter'))
   assert.ok(findOne(modelForm, n => n.props?.['data-field'] === 'modelBaseUrl'))
   for (const optKey of ['sizeMode', 'size', 'quality', 'outputCount', 'refImageLimit', 'editStrength']) {
@@ -272,10 +282,10 @@ test('B v2 契约: 模型卡单独设置格式渐进披露、全量参数、head
   assert.ok(findOne(modelForm, n => n.props?.['data-model-preset-select']))
   assert.ok(findOne(modelForm, n => n.props?.['data-switch'] === 'model-promptOptimization'))
 
-  // Switch to video kind tab and inspect vid1 (customFormat false -> read-only inherit summary)
+  // Switch to video kind and inspect vid1 (customFormat false -> read-only inherit summary)
   click(findOne(page.m.tree(), n => n.props?.['data-kind-segment'] === 'video'))
   await page.m.flush(2)
-  click(findOne(page.m.tree(), n => n.props?.['data-model-row'] === 'mm/vid1'))
+  click(findOne(page.m.tree(), n => n.props?.['data-model-edit'] === 'mm/vid1'))
   await page.m.flush(2)
   modelForm = findOne(page.m.tree(), n => n.props?.['data-model-form'] === 'mm/vid1')
   assert.equal(modelForm.props['data-custom-format'], '0')
@@ -283,48 +293,43 @@ test('B v2 契约: 模型卡单独设置格式渐进披露、全量参数、head
   assert.ok(inheritBox)
   assert.ok(textOf(inheritBox).includes('使用供应商默认：'))
   assert.equal(findOne(modelForm, n => n.props?.['data-field'] === 'modelAdapter'), undefined, 'adapter select hidden until customFormat enabled')
-  // Video full params present even when customFormat off
   for (const optKey of ['duration', 'resolution', 'ratio', 'imageMode']) {
     assert.ok(findOne(modelForm, n => n.props?.['data-opt-field'] === optKey), 'video param ' + optKey)
   }
-  // Toggle 单独设置格式 ON -> adapter/url/headers appear
   click(findOne(modelForm, n => n.props?.['data-switch'] === 'model-customFormat'))
   await page.m.flush(1)
   modelForm = findOne(page.m.tree(), n => n.props?.['data-model-form'] === 'mm/vid1')
   assert.equal(modelForm.props['data-custom-format'], '1')
   assert.ok(findOne(modelForm, n => n.props?.['data-field'] === 'modelAdapter'))
 
-  // Edit duration param to 12 and save model -> v2 partial PUT body preserves image model too
+  // Edit duration to 12 and Apply -> v2 partial PUT preserves cross-type models
   findOne(modelForm, n => n.props?.['data-opt-field'] === 'duration').props.onChange({ target: { value: '12' } })
   await page.m.flush(1)
   modelForm = findOne(page.m.tree(), n => n.props?.['data-model-form'] === 'mm/vid1')
-  click(findOne(modelForm, n => n.props?.['data-save-model']))
+  click(findOne(modelForm, n => n.props?.['data-apply-model']))
   await page.m.flush(5)
   const puts = s.calls.filter(c => c.method === 'PUT')
   assert.equal(puts.length, 1)
   const body = puts[0].body
   assert.ok(Array.isArray(body.providers) && body.active && body.behavior, 'v2 PUT partial { providers, active, behavior }')
   const mm = body.providers.find(p => p.id === 'mm')
-  const ids = mm.models.map(m => m.id).sort()
-  assert.deepEqual(Array.from(ids), ['img1', 'vid1'], 'image and video models both preserved on shared provider')
+  assert.deepEqual(Array.from(mm.models.map(m => m.id).sort()), ['img1', 'vid1'], 'image and video models both preserved on shared provider')
   const vidM = mm.models.find(m => m.id === 'vid1')
   assert.equal(vidM.kind, 'video')
   assert.equal(vidM.customFormat, true)
   assert.equal(vidM.options.duration, 12)
   assert.ok(Array.isArray(vidM.headers), 'model headers serialized as [{name,value}]')
-  const vidOptInputs = vidM.options
-  assert.equal(vidOptInputs.duration, 12)
   assert.equal(body.behavior.outputLimit, true)
+  const toastNode = findOne(page.m.tree(), n => n.type === 'Toast')
+  assert.ok(toastNode, 'light Toast rendered after save')
 
-  // Behavior proactiveRead switch -> behavior.proactiveRead true in v2 PUT
+  // Settings tab behavior switch -> behavior.proactiveRead true in v2 PUT
+  click(findOne(page.m.tree(), n => n.props?.['data-gen-tab'] === 'settings'))
+  await page.m.flush(2)
   click(findOne(page.m.tree(), n => n.props?.['data-switch'] === 'settings-proactiveRead'))
   await page.m.flush(5)
   const lastPut = s.calls.filter(c => c.method === 'PUT').at(-1)
   assert.equal(lastPut.body.behavior.proactiveRead, true)
-
-  // Toast feedback surfaced after successful save
-  const toastNode = findOne(page.m.tree(), n => n.type === 'Toast')
-  assert.ok(toastNode, 'light Toast rendered after save')
 })
 
 test('B: 腾讯系 SecretId 与公用密钥经 provider.secretId / provider.apiKey 提交（不落明文状态）', async () => {
@@ -333,10 +338,9 @@ test('B: 腾讯系 SecretId 与公用密钥经 provider.secretId / provider.apiK
   const s = await setup({ locale: 'zh', wire })
   const page = s.mountSlot('settings.section', {}, 'dsh-multimodal-generation')
   await page.m.flush(4)
-  // Switch to audio tab so audio models visible, expand tc provider card
   click(findOne(page.m.tree(), n => n.props?.['data-kind-segment'] === 'audio'))
   await page.m.flush(2)
-  click(findOne(page.m.tree(), n => n.props?.['data-provider-row'] === 'tc'))
+  click(findOne(page.m.tree(), n => n.props?.['data-provider-edit'] === 'tc'))
   await page.m.flush(2)
   let form = findOne(page.m.tree(), n => n.props?.['data-provider-form'] === 'tc')
   assert.ok(form)
@@ -350,65 +354,153 @@ test('B: 腾讯系 SecretId 与公用密钥经 provider.secretId / provider.apiK
   const tc = put.body.providers.find(p => p.id === 'tc')
   assert.equal(tc.secretId, 'AKID-test-secret-id')
   assert.equal(tc.apiKey, 'sk-secret-key-value')
-  // cross-type audio provider models preserved on save
   assert.equal(tc.models.length, 1)
   assert.equal(tc.models[0].id, 'tc-voice')
 })
 
-test('mod.generationPicker: exposes KindTabs/ModelList/DetailPane/useGenerationConfig/writeActive for native menu integration', async () => {
+test('B 原生 rowCard 结构: 编辑/删除按钮、点编辑开编辑器、应用载荷、添加供应商卡开关', async () => {
   const s = await setup({ locale: 'zh' })
-  const gp = s.mod.generationPicker
-  for (const k of ['KindTabs', 'ModelList', 'DetailPane', 'useGenerationConfig', 'writeActive', 'getGenerationStore', 'createStore']) assert.equal(typeof gp[k], 'function', k + ' exported')
-  assert.equal(gp.sectionId, 'dsh-multimodal-generation')
-  // KindTabs renders and switches
-  let selectedKind = null
-  const kt = gp.KindTabs({ kind: 'image', onSelect: k => { selectedKind = k }, t: s.ctx.locale.bind(gp.createStore ? 'dsh-multimodal-support-gen' : '') })
-  const vtab = findOne(kt, n => n.props?.['data-kind-tab'] === 'video')
-  click(vtab)
-  assert.equal(selectedKind, 'video')
-  // ModelList filters by kind on shared v2 provider (store refreshed from GET v2)
-  const store = gp.createStore({ initialConfig: v2Wire() })
-  assert.equal(store.getSnapshot().wireVersion, 2, 'v2 store detected from initialConfig')
-  const ml = gp.ModelList({ kind: 'video', store, t: s.ctx.locale.bind('dsh-multimodal-support-gen'), onChoose() {} })
-  assert.ok(findOne(ml, n => n.props?.['data-gen-model-row'] === 'mm/vid1'))
-  assert.equal(findOne(ml, n => n.props?.['data-gen-model-row'] === 'mm/img1'), undefined, 'ModelList filters out other kind')
-  // writeActive writes v2 active.<kind>.modelId + model alias via PUT
-  await gp.writeActive('image', 'mm', 'img1', store)
-  const lastPut = s.calls.filter(c => c.method === 'PUT').at(-1)
-  assert.equal(lastPut.body.active.image.modelId, 'img1')
-  assert.equal(lastPut.body.active.image.providerId, 'mm')
-  // ModelList for image: auto row aria-checked false, row mm/img1 aria-checked true
-  const mlImg = gp.ModelList({ kind: 'image', store, onChoose() {} })
-  const row = findOne(mlImg, n => n.props?.['data-gen-model-row'] === 'mm/img1')
-  assert.equal(row.props['aria-checked'], true)
-  // DetailPane renders promptGuide + switches without crashing
-  const dp = gp.DetailPane({ kind: 'image', store, t: s.ctx.locale.bind('dsh-multimodal-support-gen') })
-  assert.ok(findOne(dp, n => n.props?.['data-gen-prompt-guide']))
+  const page = s.mountSlot('settings.section', {}, 'dsh-multimodal-generation')
+  await page.m.flush(4)
+  assert.ok(findOne(page.m.tree(), n => n.props?.className?.includes('mmgen-nat-page')))
+  assert.equal(findOne(page.m.tree(), n => n.props?.['data-provider-form']), undefined, 'no provider editor before clicking 编辑')
+  const cardBefore = findOne(page.m.tree(), n => n.props?.['data-provider-card'] === 'mm')
+  assert.ok(cardBefore.props.className.includes('mmgen-nat-rowCard'))
+  assert.ok(!cardBefore.props.className.includes('mmgen-nat-rowCardOpen'))
+  const rowHead = findOne(cardBefore, n => n.props?.['data-provider-row'] === 'mm')
+  assert.equal(rowHead.type, 'div', 'row head is a div, not whole-card accordion button')
+  assert.equal(typeof rowHead.props.onClick, 'undefined', 'clicking whole row does not toggle editor')
+  assert.ok(findOne(rowHead, n => n.props?.['data-provider-edit'] === 'mm'))
+  assert.ok(findOne(rowHead, n => n.props?.['data-provider-delete'] === 'mm'))
+
+  click(findOne(cardBefore, n => n.props?.['data-provider-edit'] === 'mm'))
+  await page.m.flush(2)
+  const cardOpen = findOne(page.m.tree(), n => n.props?.['data-provider-card'] === 'mm')
+  assert.ok(cardOpen.props.className.includes('mmgen-nat-rowCardOpen'), 'card switches to rowCardOpen')
+  const headOpen = findOne(cardOpen, n => n.props?.['data-provider-row'] === 'mm')
+  assert.equal(findOne(headOpen, n => n.props?.['data-provider-edit']), undefined, 'edit/delete actions hidden while editing')
+  assert.ok(findOne(cardOpen, n => n.props?.['data-cancel-provider']))
+  assert.ok(findOne(cardOpen, n => n.props?.['data-apply-provider']))
+  assert.ok(findOne(cardOpen, n => n.props?.['data-editor-footer'] === 'provider'), 'footer present')
+
+  findOne(cardOpen, n => n.props?.['data-field'] === 'name').props.onChange({ target: { value: 'MiniMax 新名称' } })
+  await page.m.flush(1)
+  click(findOne(findOne(page.m.tree(), n => n.props?.['data-provider-form'] === 'mm'), n => n.props?.['data-apply-provider']))
+  await page.m.flush(5)
+  const putBody = s.calls.filter(c => c.method === 'PUT').at(-1).body
+  const mmP = putBody.providers.find(p => p.id === 'mm')
+  assert.equal(mmP.name, 'MiniMax 新名称', 'Apply persisted edited provider name via store PUT')
+  assert.deepEqual(Array.from(mmP.models.map(m => m.id).sort()), ['img1', 'vid1'], 'models preserved in provider payload')
+  assert.ok(putBody.active && putBody.behavior, 'v2 payload active & behavior preserved')
+  assert.equal(findOne(page.m.tree(), n => n.props?.['data-provider-form']), undefined, 'Apply closes editor on success')
+
+  // Add provider button opens add card, Cancel closes, Apply adds provider
+  click(findOne(page.m.tree(), n => n.props?.['data-add-provider'] === '1'))
+  await page.m.flush(2)
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-add-provider-card'] === '1'), 'add card opened')
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-provider-form'] === 'new'))
+  click(findOne(findOne(page.m.tree(), n => n.props?.['data-provider-form'] === 'new'), n => n.props?.['data-cancel-provider']))
+  await page.m.flush(2)
+  assert.equal(findOne(page.m.tree(), n => n.props?.['data-add-provider-card']), undefined, 'add card Cancel closes it')
+  click(findOne(page.m.tree(), n => n.props?.['data-add-provider'] === '1'))
+  await page.m.flush(2)
+  let addForm = findOne(page.m.tree(), n => n.props?.['data-provider-form'] === 'new')
+  findOne(addForm, n => n.props?.['data-field'] === 'id').props.onChange({ target: { value: 'newp' } })
+  findOne(addForm, n => n.props?.['data-field'] === 'name').props.onChange({ target: { value: '新供应商' } })
+  findOne(addForm, n => n.props?.['data-field'] === 'apiKey').props.onChange({ target: { value: 'sk-added-key' } })
+  await page.m.flush(1)
+  addForm = findOne(page.m.tree(), n => n.props?.['data-provider-form'] === 'new')
+  click(findOne(addForm, n => n.props?.['data-apply-provider']))
+  await page.m.flush(5)
+  const addPut = s.calls.filter(c => c.method === 'PUT').at(-1).body
+  const addedP = addPut.providers.find(p => p.id === 'newp')
+  assert.ok(addedP, 'new provider added in PUT payload')
+  assert.equal(addedP.apiKey, 'sk-added-key', 'new provider key submitted')
+  assert.equal(addedP.name, '新供应商')
 })
 
-test('B 视觉贴近原生: label 12px secondary、控件 28px、卡片 --dsw-radius-lg、分隔线 border-l1、原生 Switch 36×20 与 SegmentedControl 轨道', async () => {
+test('B 设置 tab 提示词与行为开关写入 + kind 分段切三类且普通 MiMo TTS 音频供应商可见可编辑', async () => {
+  const wire = v2Wire()
+  wire.providers.push({ id: 'mimo-tts', name: 'MiMo 语音', keyConfigured: true, hasKey: true, protocol: 'mimo-tts', adapter: 'mimo-tts', models: [{ id: 'mimo-tts-1', name: 'MiMo TTS', kind: 'audio', adapter: 'mimo-tts', baseUrl: 'https://api.xiaomimimo.com/v1', options: {} }] })
+  const s = await setup({ locale: 'zh', wire })
+  const page = s.mountSlot('settings.section', {}, 'dsh-multimodal-generation')
+  await page.m.flush(4)
+  click(findOne(page.m.tree(), n => n.props?.['data-gen-tab'] === 'settings'))
+  await page.m.flush(2)
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-settings-group'] === 'prompt'))
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-settings-group'] === 'behavior'))
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-switch'] === 'settings-promptOptimization'))
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-switch'] === 'settings-outputLimit'))
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-switch'] === 'settings-proactiveRead'))
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-block'] === 'prompt'))
+  click(findOne(page.m.tree(), n => n.props?.['data-switch'] === 'settings-promptOptimization'))
+  await page.m.flush(5)
+  assert.equal(page.props.store.getSnapshot().config.image.defaults.promptOptimization, false, 'promptOptimization switch wrote store config')
+  assert.ok(s.calls.some(c => c.method === 'PUT'), 'switch persisted via PUT')
+  const preCount = findAll(page.m.tree(), n => n.props?.['data-preset-item']).length
+  click(findOne(page.m.tree(), n => n.props?.['data-add-preset'] === '1'))
+  await page.m.flush(1)
+  assert.equal(findAll(page.m.tree(), n => n.props?.['data-preset-item']).length, preCount + 1, 'preset add button adds a draft preset inside NatFold')
+  click(findOne(page.m.tree(), n => n.props?.['data-save-presets'] === '1'))
+  await page.m.flush(5)
+  assert.ok(findOne(page.m.tree(), n => n.type === 'Toast'), 'preset library save succeeded and surfaced Toast')
+
+  // Switch back to models tab and cycle kind segments image/audio/video
+  click(findOne(page.m.tree(), n => n.props?.['data-gen-tab'] === 'models'))
+  await page.m.flush(2)
+  click(findOne(page.m.tree(), n => n.props?.['data-kind-segment'] === 'audio'))
+  await page.m.flush(3)
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-settings-body'] === 'audio'))
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-provider-card'] === 'mimo-tts'), 'MiMo TTS provider card visible on audio tab without special-casing')
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-model-card'] === 'mimo-tts-1'), 'MiMo TTS audio model row visible')
+  click(findOne(page.m.tree(), n => n.props?.['data-model-edit'] === 'mimo-tts/mimo-tts-1'))
+  await page.m.flush(2)
+  assert.ok(findOne(page.m.tree(), n => n.props?.['data-model-form'] === 'mimo-tts/mimo-tts-1'), 'MiMo TTS model single settings panel opens')
+  for (const k of ['image', 'video', 'audio']) {
+    click(findOne(page.m.tree(), n => n.props?.['data-kind-segment'] === k))
+    await page.m.flush(2)
+    assert.ok(findOne(page.m.tree(), n => n.props?.['data-gen-settings-body'] === k), 'kind segment switches body to ' + k)
+  }
+})
+
+
+test('B 视觉贴近原生 ModelsSection: 页面 720/gap24、标题 16/24、intro 14/22、rowCard rowHead 紧凑按钮、32px 原生输入与原生 Switch/Segmented 轨道', async () => {
   const s = await setup({ locale: 'zh' })
   const page = s.mountSlot('settings.section', {}, 'dsh-multimodal-generation')
   await page.m.flush(3)
-  const css = findOne(page.m.tree(), n => n.type === 'style')?.children?.join('') || ''
-  assert.ok(css, 'GEN_UI_CSS injected on settings page')
+  const styleNode = findAll(page.m.tree(), n => n.type === 'style')[0]
+  const css = styleNode?.children?.join('') || ''
+  assert.ok(css.includes('mmgen-nat-page'), 'GEN_NAT_CSS injected on settings page')
   for (const token of [
-    '.mmgen-label{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
-    'height:28px;padding:0 8px;border:0.5px solid var(--dsw-alias-border-l3)',
-    'border:0.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg)',
-    'gap:28px',
-    '.mmgen-seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:4px',
-    'background:var(--dsw-alias-interactive-bg-hover)',
-    '.mmgen-segBtn{box-sizing:border-box;position:relative;z-index:1;height:28px;padding:0 16px',
+    '.mmgen-nat-page{display:flex;flex-direction:column;gap:24px;max-width:720px',
+    'font-size:16px;line-height:24px;font-weight:500;color:var(--dsw-alias-label-primary)',
+    'font-size:14px;line-height:22px;color:var(--dsw-alias-label-tertiary)',
+    '.mmgen-nat-rowCard{border:0.5px solid var(--dsw-alias-settings-card-stroke);background:var(--dsw-alias-settings-card-fill);border-radius:var(--dsw-radius-xl);padding:12px 14px',
+    '.mmgen-nat-rowCardOpen{border-color:transparent;background:var(--dsw-alias-bg-module-platform);padding:14px 16px',
+    '.mmgen-nat-compactBtn{height:28px;padding:0 10px;border-radius:var(--dsw-radius-sm);font-size:12px;line-height:18px}',
+    'background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)',
+    '.mmgen-nat-label{display:inline-flex;align-items:center;gap:10px;font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary)}',
+    'height:32px;padding:0 10px;border:0.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);font-family:inherit;font-size:14px;line-height:22px;background:var(--dsw-alias-bg-layer-1)',
+    '.mmgen-nat-footer{position:sticky;bottom:0',
     '.mmgen-track{box-sizing:border-box;position:relative;display:block;flex:0 0 auto;width:36px;height:20px;padding:2px',
-    'width:16px;height:16px;border-radius:50%',
     'transform:translateX(16px)',
     'background:var(--dsw-alias-switch-thumb)',
-    'background:var(--dsw-alias-brand-primary)',
-  ]) assert.ok(css.includes(token), 'native settings token present: ' + token)
-  // SwitchControl button DOM: role=switch + mmgen-track/thumbKnob driven by aria-checked
+    '.mmgen-nat-seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:4px',
+  ]) assert.ok(css.includes(token), 'native ModelsSection CSS token present: ' + token)
+  // No hardcoded colors/fonts in GEN_NAT_CSS
+  assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(css.slice(css.indexOf('.mmgen-nat-page'))), false, 'no hardcoded hex colors in settings CSS')
+  // SwitchControl DOM on settings tab uses native switch track + thumb
+  click(findOne(page.m.tree(), n => n.props?.['data-gen-tab'] === 'settings'))
+  await page.m.flush(2)
   const sw = findOne(page.m.tree(), n => n.props?.['data-switch'] === 'settings-proactiveRead')
   assert.ok(sw && sw.props.role === 'switch')
-  assert.ok(findOne(sw, n => n.props?.className === 'mmgen-track' && n.props['data-on'] === 'false'))
+  assert.ok(findOne(sw, n => n.props?.className === 'mmgen-track'))
+  // Row action buttons carry compact secondary/danger classes
+  click(findOne(page.m.tree(), n => n.props?.['data-gen-tab'] === 'models'))
+  await page.m.flush(2)
+  const editBtn = findOne(page.m.tree(), n => n.props?.['data-provider-edit'] === 'mm')
+  assert.ok(editBtn.props.className.includes('mmgen-nat-btnSecondary'))
+  const delBtn = findOne(page.m.tree(), n => n.props?.['data-provider-delete'] === 'mm')
+  assert.ok(delBtn.props.className.includes('mmgen-nat-btnDanger'))
 })
 

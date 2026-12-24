@@ -1,7 +1,8 @@
 // Protocol generators. Each generator receives a request client and the normalized call context.
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { AUDIO_LIMIT, GENERATE_PATHS, MIB, VIDEO_LIMIT, VIDEO_IMAGE_TOTAL_BYTES } from './constants.js';
-import { encodedMedia, mediaResult, oversizedResponse, readBytes } from './files.js';
+import { detectedBase64, encodedMedia, mediaResult, oversizedResponse, readBytes } from './files.js';
 import { pathId, pathSegment, submissionError, taskFailed } from './errors.js';
 import {
   InlineMedia, customMediaBody, fillMediaTemplate, normalizeMediaRequest, parseMediaWorkflow, setReferenceField
@@ -132,6 +133,104 @@ async function localAiSound({ client, model, prompt, options }) {
     duration_seconds: options.duration, lyrics: options.lyrics, instrumental: options.instrumental
   });
   return client.finalBinary(response);
+}
+
+// ---- Xiaomi MiMo TTS (chat.completions + audio) ----
+export const MIMO_TTS_INSTRUCTIONS = Object.freeze({
+  normal: '用清晰、自然、准确的声音表达，语速适中，停顿自然，语气自然得体。',
+  sing: '用唱歌的方式演唱下面的歌词，保持清晰的旋律起伏和稳定的节拍，每一句都唱出音高变化，像真正在唱一首歌，不要朗读。'
+});
+
+function sniffAudioMime(buffer, fallback = 'audio/wav') {
+  if (buffer.length >= 12 && buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 12) === 'WAVE') return 'audio/wav';
+  if (buffer.length >= 3 && buffer.toString('latin1', 0, 3) === 'ID3') return 'audio/mpeg';
+  if (buffer.length >= 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0) return 'audio/mpeg';
+  if (buffer.length >= 12 && buffer.toString('latin1', 4, 8) === 'ftyp') return 'audio/mp4';
+  if (buffer.length >= 4 && buffer.toString('latin1', 0, 4) === 'OggS') return 'audio/ogg';
+  if (buffer.length >= 4 && buffer.toString('latin1', 0, 4) === 'fLaC') return 'audio/flac';
+  return fallback;
+}
+
+async function loadMimoReferenceBytes(client, source) {
+  const value = typeof source === 'string' ? source.trim() : '';
+  if (value.startsWith('data:')) {
+    const match = /^data:([^;,]+);base64,([\s\S]+)$/i.exec(value);
+    if (!match) throw new Error('MiMo 参考音频的 data URI 格式无效。');
+    return Buffer.from(match[2], 'base64');
+  }
+  if (/^https?:\/\//i.test(value)) {
+    const media = await client.download(value, undefined, { detect: true });
+    return media.bytes;
+  }
+  try {
+    return await readFile(value);
+  } catch (error) {
+    throw new Error('读取 MiMo 参考音频文件失败：' + (error?.message || String(error)));
+  }
+}
+
+function mimoAudioOutput(result, format, redact = (value) => value) {
+  if (result?.error) {
+    const detail = result.error.message || JSON.stringify(result.error);
+    throw new Error('MiMo TTS 生成失败：' + redact(String(detail)).slice(0, 500));
+  }
+  const data = result?.choices?.[0]?.message?.audio?.data;
+  if (typeof data !== 'string' || !data.trim()) {
+    const finish = result?.choices?.[0]?.finish_reason;
+    throw new Error('MiMo TTS 响应中没有音频数据（choices[0].message.audio.data 缺失）'
+      + (finish ? '，finish_reason=' + redact(String(finish)).slice(0, 80) : '') + '。');
+  }
+  try {
+    return detectedBase64(data, 'audio', format);
+  } catch (error) {
+    throw new Error('MiMo TTS 返回的音频无法解码或格式不受支持：' + (error?.message || String(error)));
+  }
+}
+
+async function mimoTts({ client, canonicalModel, model, prompt, options, audios = [], redact }) {
+  const id = canonicalModel || model;
+  const format = options.format || 'wav';
+  let body;
+  if (id === 'mimo-v2.5-tts-voiceclone') {
+    if (!audios.length) {
+      throw new Error('小米 MiMo 音色克隆（mimo-v2.5-tts-voiceclone）需要 1 段参考音频：请使用 audio_edit 并在 audios 中传入 WAV 或 MP3 的 HTTP(S) URL。');
+    }
+    const bytes = await loadMimoReferenceBytes(client, audios[0]);
+    if (!bytes.length) throw new Error('MiMo 参考音频内容为空。');
+    const mime = sniffAudioMime(bytes);
+    if (mime !== 'audio/wav' && mime !== 'audio/mpeg') {
+      throw new Error('MiMo 音色克隆仅支持 WAV 或 MP3 参考音频（当前识别为 ' + mime + '），请先转换为 24 kHz 单声道 WAV 或 MP3 后再传入。');
+    }
+    body = {
+      model: 'mimo-v2.5-tts-voiceclone',
+      messages: [{ role: 'user', content: '' }, { role: 'assistant', content: prompt }],
+      audio: { format, voice: 'data:' + mime + ';base64,' + bytes.toString('base64') }
+    };
+  } else {
+    if (audios.length) throw new Error('当前模型 ' + id + ' 不使用参考音频；克隆音色请改用 mimo-v2.5-tts-voiceclone 配合 audio_edit。');
+    if (id === 'mimo-v2.5-tts-voicedesign') {
+      const description = String(options.voiceDesign || '').trim();
+      if (!description) {
+        throw new Error('小米 MiMo 音色设计（mimo-v2.5-tts-voicedesign）需要通过 options.voiceDesign 提供音色描述（例如「中年男性，低沉磁性，纪录片旁白」），prompt 只放要朗读的台词。');
+      }
+      body = {
+        model: 'mimo-v2.5-tts-voicedesign',
+        messages: [{ role: 'user', content: description }, { role: 'assistant', content: prompt }],
+        audio: { format }
+      };
+    } else {
+      const sing = options.style === 'sing';
+      const style = String(options.instruction || '').trim() || (sing ? MIMO_TTS_INSTRUCTIONS.sing : MIMO_TTS_INSTRUCTIONS.normal);
+      body = {
+        model: 'mimo-v2.5-tts',
+        messages: [{ role: 'user', content: style }, { role: 'assistant', content: prompt }],
+        audio: { format, voice: options.voice || '冰糖' }
+      };
+    }
+  }
+  const base64Limit = 4 * Math.ceil(AUDIO_LIMIT / 3) + MIB;
+  return client.finalRequest(GENERATE_PATHS['mimo-tts'], body,
+    (result) => mimoAudioOutput(result, format, redact), { Accept: 'application/json' }, base64Limit);
 }
 
 // ---- ACE-Step ----
@@ -850,6 +949,7 @@ export const GENERATORS = Object.freeze({
   'localai-sound-effects': localAiSound,
   'vllm-omni-speech': compatibleSpeech,
   'vllm-omni-audio': vllmOmniAudio,
+  'mimo-tts': mimoTts,
   'localai-video': localAiVideo,
   'vllm-omni-video': videoApiJob,
   'sglang-video': videoApiJob
