@@ -140,4 +140,4 @@ Open an issue at <https://github.com/ayst-z/dsh-multimodal-support/issues>. Do n
 
 ---
 
-See [README.md](README.md) for feature, configuration, and route documentation, and [NOTICE.md](NOTICE.md) / [LICENSE](LICENSE) for third-party and project license terms.
+See [README.md](docs/README.en.md) for feature, configuration, and route documentation, and [NOTICE.md](NOTICE.md) / [LICENSE](LICENSE) for third-party and project license terms.

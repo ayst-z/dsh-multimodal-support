@@ -2,7 +2,7 @@
 
 本文面向插件维护者与进阶用户，说明 `dsh-multimodal-support` **2.1.0** 的内部架构、组件入口、配置与数据文件契约、模型门禁与协议转换、生成子系统调用管线、强制确认门禁（确认卡）、后台任务生命周期、计价与用量账本、账户余额轮询、HTTP 路由 API、自带运行时技能与测试覆盖。
 
-- 面向普通用户的功能说明与快速上手见 [README.zh.md](../README.zh.md)（英文版 [README.md](../README.md)）。
+- 面向普通用户的功能说明与快速上手见 [README.zh.md](README.zh.md)（英文版 [README.md](README.en.md)）。
 - 隐私与数据流专项审查见 [PRIVACY.md](../PRIVACY.md)；第三方归属声明见 [NOTICE.md](../NOTICE.md)；许可证见 [LICENSE](../LICENSE)。
 - 可选内核补丁的详细操作与回滚说明见 [kernel-patch/README.md](../kernel-patch/README.md)。
 
@@ -566,7 +566,7 @@ await fetch("/api/dsh-multimodal-support/config", {
 
 - **常量与实测规模**：`GENERATION_INVOCATION_SKILL` 的 `description` 更新为含调用规则说明的长描述（结尾明确「加载本技能了解调用规则：先由工具返回提问规则、模型自主提问、带 preferences 提交、多级确认卡允许、后台并发任务与多任务同时提交」），`whenToUse` 不变。`content` 首行标题 `# 多模态生成（media generation）调用规则`，实测 **`length = 1878` 个 UTF-16 码元、`split("\n")` 为 30 行、UTF-8 3533 字节**（约 1.9 千字符，非字节 1.7KB），包含 **5 个二级小节**。注册参数仍是 `{ name, description, whenToUse, content, source: "bundled", provider: "dsh-multimodal-support" }`，测试断言常量全等。
 - **5 个二级小节内容要点**：① `## 工具（8 个）`：图像 2 + 音频 2 + 视频 2 个生成工具加设置工具 `image_settings`、`media_settings`（共 8 个名字），引导段说明工具是首选生成方式、禁止本地脚本/ffmpeg 替代、工具不可见时让用户去「设置 → 生成」检查且不要假装调用。② `## 调用规则（按顺序）`：编号 1–7 步——1 先读设置（`image_settings`/`media_settings`，`needsSettings` 应用后下一步重试）；2 握手拿提问规则（不带 `preferences` 直调，返回 `needs_questions` 与 `rules`）；3 模型自主提问（按 `rules.questions` 调一次 `ask_user_question`，可调措辞/省略已明确项，用户说直接生成则跳过；推荐项放第一并保留 `（推荐）`）；4 带 `preferences` 提交（答案整理成对象连同最终参数重调；已明确或要求直接生成传 `{ skipped: true }`）；5 多级确认卡（一级数量/模型/费用或未配置提示/超时，二级展开完整提示词与参数；点「允许执行」后提交，无需再等文字同意）；6 后台任务（立即返回 `{ status: "running", jobId, count, hint }`，自动通知，可继续做事，`job_kill` 取消/批量取消整批）；7 拒绝/取消/超时（不得自行重试绕过，立即 `ask_user_question` 三选项卡并按选择行动）。③ `## 多张图片与多任务同时提交`：`tasks` 1–8 个并发一个 jobId 逐项列结果、`output_count` 1–8（默认 1）同提示词多张、音视频也支持 `tasks`、`output_index`/`batch_confirmation` 已弃用不要传。④ `## 免费模型`：小米 MiMo TTS 三模型免费免确认可不限次数直接调用，但**仍按规则先问偏好**，用户已明确可传 `{ skipped: true }`。⑤ `## 详细用法在哪里`：明确写明各工具参数、供应商/模型选项、MiMo TTS 音色与 Auto 键、画幅×分辨率→size 对照表、完整示例与常见错误见文档 **`README.zh.md`「媒体生成子系统」与 `docs/DETAIL.md`**，以及工具 description 与 settings 的 `hint`；并注明「当次调用的提问模板与 `sizeTable` 以工具返回的 `rules` 为准」。
-- **分工边界**：技能只承载**简明调用规则**，详细参数表、提问模板、`sizeTable` 数值、示例与常见错误以本文件（`docs/DETAIL.md`）和 `README.zh.md` 媒体生成章节为准。技能不在磁盘写任何 SKILL.md 文件，宿主无 `skills` 服务或 `register` 抛错时 8 个工具照常挂载（`gen-invocation-skill.test.js` 3 项断言验证新常量、无 `vocallback` 拼写、dispose 注销与无服务容错）。
+- **分工边界**：技能只承载**简明调用规则**，详细参数表、提问模板、`sizeTable` 数值、示例与常见错误以本文件（`docs/DETAIL.md`）和 `docs/README.zh.md` 媒体生成章节为准。技能不在磁盘写任何 SKILL.md 文件，宿主无 `skills` 服务或 `register` 抛错时 8 个工具照常挂载（`gen-invocation-skill.test.js` 3 项断言验证新常量、无 `vocallback` 拼写、dispose 注销与无服务容错）。
 
 ## 11. 工具清单与参数参考
 
@@ -798,4 +798,4 @@ await fetch("/api/dsh-multimodal-support/config", {
 
 ---
 
-返回 [中文 README](../README.zh.md) · [English README](../README.md)
+返回 [中文 README](README.zh.md) · [English README](README.en.md)
