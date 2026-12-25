@@ -11,6 +11,7 @@ import {
 import { normalizeBridgeOptions, maxBytesFor, durationVerdict, isMediaKindAllowed, isModelDisabled } from './options.js'
 import { MultimodalConfig } from './config.js'
 import { registerBridgeModelRoutes } from './host/bridge-models.js'
+import { registerBridgeVideoRoutes } from './host/bridge-video.js'
 
 export const Config = MultimodalConfig
 export const inject = ['attachments', 'tools']
@@ -131,8 +132,12 @@ export function apply(ctx, rawConfig = {}) {
   ctx.on('llm/stream', (options, next) => directories.wrap(options, next))
   try {
     const mountModelRoutes = target => {
-      const dispose = registerBridgeModelRoutes(target, { getLlm: () => { try { return typeof target.get === 'function' ? target.get('llm') : undefined } catch { return undefined } } })
-      return typeof dispose === 'function' ? dispose : (() => {})
+      const disposeModels = registerBridgeModelRoutes(target, { getLlm: () => { try { return typeof target.get === 'function' ? target.get('llm') : undefined } catch { return undefined } } })
+      const disposeVideo = registerBridgeVideoRoutes(target, { getSettings: settingsNow })
+      return () => {
+        try { if (typeof disposeModels === 'function') disposeModels() } catch {}
+        try { if (typeof disposeVideo === 'function') disposeVideo() } catch {}
+      }
     }
     if (typeof ctx.inject === 'function') {
       ctx.inject(['webServer'], target => mountModelRoutes(target))

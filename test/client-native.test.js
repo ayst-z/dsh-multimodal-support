@@ -323,3 +323,97 @@ test('上传失败回退路径提及（addAttachments 失败或 createDrafts 抛
   assert.deepEqual(Array.from(puts[1]), ['d0', 'd1'])
 })
 
+
+test('超大视频先经宿主压缩再原生上传：69MB 4K 视频变为 40MiB 内 mp4 后进入 createDrafts + addAttachments', async () => {
+  class FakeFile {
+    constructor(parts, name, init) {
+      this.parts = parts; this.name = name; this.type = (init && init.type) || ''; this.lastModified = (init && init.lastModified) || 0
+      this.size = parts.reduce((sum, part) => sum + (part && part.size || 0), 0)
+    }
+  }
+  const calls = []
+  const fetchStub = async (url, init) => {
+    calls.push({ url, init })
+    if (url === '/api/dsh-multimodal-support/bridge/media-limits') return { ok: true, json: async () => ({ ok: true, maxVideoBytes: 40 * 1024 * 1024, maxTotalMediaBytes: 80 * 1024 * 1024 }) }
+    if (url === '/api/dsh-multimodal-support/bridge/compress-video') return { ok: true, status: 200, headers: { get: () => 'video/mp4' }, blob: async () => ({ size: 1024, type: 'video/mp4' }) }
+    throw new Error('unexpected fetch ' + url)
+  }
+  const { mod } = await setup(undefined, { fetch: fetchStub, File: FakeFile })
+  let draft = ''
+  const created = [], added = [], started = [], ended = []
+  const bridge = mod.mediaInternals.createComposerFileBridge({
+    sessionId: 'main-big', preferPathMention: false,
+    conversation: { createDrafts: (sid, files) => { created.push(...Array.from(files)); return Array.from(files).map((f, i) => ({ id: 'd' + i })) } },
+    inputActions: { addAttachments: ids => { added.push(...Array.from(ids)); return true }, setDraft: t => { draft = t } },
+    getDraft: () => draft,
+    onCompressStart: f => started.push(f.name), onCompressEnd: f => ended.push(f.name),
+  })
+  const big = { name: 'VID_big.mp4', type: 'video/mp4', size: 69 * 1024 * 1024, path: 'C:/videos/VID_big.mp4', lastModified: 123 }
+  assert.equal(bridge([big]), true, 'intake callback handled synchronously')
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].url, '/api/dsh-multimodal-support/bridge/media-limits')
+  assert.equal(calls[1].url, '/api/dsh-multimodal-support/bridge/compress-video')
+  const reqBody = JSON.parse(calls[1].init.body)
+  assert.equal(reqBody.path, 'C:/videos/VID_big.mp4')
+  assert.ok(reqBody.maxBytes < 40 * 1024 * 1024 && reqBody.maxBytes > 30 * 1024 * 1024, 'per-file cap below 40MiB: ' + reqBody.maxBytes)
+  assert.equal(created.length, 1)
+  assert.equal(created[0].name, 'VID_big.mp4')
+  assert.equal(created[0].type, 'video/mp4')
+  assert.equal(created[0].size, 1024, 'native upload receives compressed bytes, not original 69MB file')
+  assert.ok(created[0] instanceof FakeFile)
+  assert.deepEqual(added, ['d0'])
+  assert.equal(draft, '', 'no path mention fallback when compressed native upload succeeds')
+  assert.deepEqual(started, ['VID_big.mp4'])
+  assert.deepEqual(ended, ['VID_big.mp4'])
+})
+
+test('未超限视频直接原生上传；压缩失败时仍原生上传原文件而非退化为路径提及', async () => {
+  class FakeFile { constructor(parts, name, init) { this.parts = parts; this.name = name; this.type = (init && init.type) || ''; this.size = parts.reduce((sum, p) => sum + (p && p.size || 0), 0) } }
+  let compressCalls = 0
+  const fetchStub = async url => {
+    if (url === '/api/dsh-multimodal-support/bridge/media-limits') return { ok: true, json: async () => ({ ok: true, maxVideoBytes: 40 * 1024 * 1024, maxTotalMediaBytes: 80 * 1024 * 1024 }) }
+    if (url === '/api/dsh-multimodal-support/bridge/compress-video') { compressCalls++; return { ok: false, status: 500 } }
+    throw new Error('unexpected fetch ' + url)
+  }
+  const { mod } = await setup(undefined, { fetch: fetchStub, File: FakeFile })
+  const make = () => {
+    const created = []; let draft = ''
+    const bridge = mod.mediaInternals.createComposerFileBridge({
+      sessionId: 'main', preferPathMention: false,
+      conversation: { createDrafts: (sid, files) => { created.push(...Array.from(files)); return Array.from(files).map((f, i) => ({ id: 'd' + i })) } },
+      inputActions: { addAttachments: () => true, setDraft: t => { draft = t } }, getDraft: () => draft,
+    })
+    return { bridge, created, getDraft: () => draft }
+  }
+  const small = { name: 'small.mp4', type: 'video/mp4', size: 5 * 1024 * 1024, path: 'C:/videos/small.mp4' }
+  const a = make(); a.bridge([small]); await new Promise(resolve => setTimeout(resolve, 25))
+  assert.equal(a.created.length, 1); assert.equal(a.created[0], small, 'small video uploaded untouched'); assert.equal(compressCalls, 0)
+  const big = { name: 'huge.mp4', type: 'video/mp4', size: 207 * 1024 * 1024, path: 'C:/videos/huge.mp4' }
+  const b = make(); b.bridge([big]); await new Promise(resolve => setTimeout(resolve, 25))
+  assert.equal(compressCalls, 1)
+  assert.equal(b.created.length, 1); assert.equal(b.created[0], big, 'compression failure still uploads the original natively')
+  assert.equal(b.getDraft(), '', 'no path mention fallback for main-session native upload')
+})
+
+test('默认大小无限制时超大视频直接原生上传，不调用压缩路由也不走路径提及', async () => {
+  let compressCalls = 0
+  const fetchStub = async url => {
+    if (url === '/api/dsh-multimodal-support/bridge/media-limits') return { ok: true, json: async () => ({ ok: true, maxVideoBytes: null, maxTotalMediaBytes: null, maxVideoDurationSeconds: 600 }) }
+    if (url === '/api/dsh-multimodal-support/bridge/compress-video') { compressCalls++; return { ok: false, status: 500 } }
+    throw new Error('unexpected fetch ' + url)
+  }
+  const { mod } = await setup(undefined, { fetch: fetchStub })
+  const created = []; let draft = ''
+  const bridge = mod.mediaInternals.createComposerFileBridge({
+    sessionId: 'main-unlimited', preferPathMention: false,
+    conversation: { createDrafts: (sid, files) => { created.push(...Array.from(files)); return Array.from(files).map((f, i) => ({ id: 'd' + i })) } },
+    inputActions: { addAttachments: () => true, setDraft: t => { draft = t } }, getDraft: () => draft,
+  })
+  const big = { name: 'VID_big.mp4', type: 'video/mp4', size: 207 * 1024 * 1024, path: 'C:/videos/VID_big.mp4' }
+  assert.equal(bridge([big]), true)
+  await new Promise(resolve => setTimeout(resolve, 25))
+  assert.equal(compressCalls, 0, 'unlimited default skips compression')
+  assert.equal(created.length, 1); assert.equal(created[0], big, 'original file uploaded natively')
+  assert.equal(draft, '', 'no path mention fallback')
+})

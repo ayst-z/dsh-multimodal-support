@@ -88,10 +88,11 @@ test('PDF recognition requires the %PDF- magic and honours maxPdfBytes', async (
   await assert.rejects(readMedia({ path: badStored, bytes: NOT_PDF.length, digest: sha256(NOT_PDF), media: PDF_MEDIA }), /not a PDF document/)
   await assert.rejects(createVerifiedMediaReader(root, { maxPdfBytes: PDF_BYTES.length - 1 })({ path: stored, bytes: PDF_BYTES.length, digest: sha256(PDF_BYTES), media: PDF_MEDIA }), /exceeds the size limit/)
 
-  // PDF has its own default budget and never goes through audio/video duration probing.
-  assert.equal(BRIDGE_DEFAULTS.maxPdfSizeMiB, 32)
-  assert.equal(maxBytesFor('pdf', BRIDGE_DEFAULTS), 32 * 1024 * 1024)
-  assert.equal(maxBytesFor('pdf', normalizeBridgeOptions({})), 32 * 1024 * 1024)
+  // Size is unlimited by default; PDF still has its own configurable budget and never probes duration.
+  assert.equal(BRIDGE_DEFAULTS.maxPdfSizeMiB, 0)
+  assert.equal(maxBytesFor('pdf', BRIDGE_DEFAULTS), Number.POSITIVE_INFINITY)
+  assert.equal(maxBytesFor('pdf', normalizeBridgeOptions({})), Number.POSITIVE_INFINITY)
+  assert.equal(maxBytesFor('pdf', normalizeBridgeOptions({ maxPdfSizeMiB: 32 })), 32 * 1024 * 1024)
   assert.equal(maxBytesFor('pdf', normalizeBridgeOptions({ maxPdfSizeMiB: 0 })), Number.POSITIVE_INFINITY)
   assert.equal(maxBytesFor('pdf', normalizeBridgeOptions({ maxPdfSizeMiB: 0.5 })), 512 * 1024)
   assert.deepEqual(durationVerdict(PDF_BYTES, PDF_MEDIA, { maxVideoDurationSeconds: 1, maxAudioDurationSeconds: 1, allowUnknownDuration: false }), { allowed: true })

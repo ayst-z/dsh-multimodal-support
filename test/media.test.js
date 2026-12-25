@@ -93,6 +93,16 @@ test('fetch bridge converts target hosts, keeps auth, skips auxiliary purposes a
   assert.equal(await received.text(), payload)
 })
 
+test('fetch bridge honors an aborted stop signal and never sends the upstream request', async () => {
+  let baseCalls = 0
+  const nativeFetch = createNativeMediaFetch(async () => { baseCalls++; return new Response('{}') }, async () => { throw new Error('none') }, { readLocalMedia: createLocalMediaReader(), resolveCwd: () => '/tmp', settings: { modelOverrides: ['glm-5.3-flash: video'], allowUnknownDuration: true, maxVideoDurationSeconds: 0 } })
+  const controller = new AbortController()
+  controller.abort()
+  const payload = JSON.stringify({ model: 'glm-5.3-flash', stream: true, messages: [{ role: 'user', content: [{ type: 'text', text: 'see @c.mp4' }] }] })
+  await assert.rejects(() => nativeFetch(new Request(KIMI_CHAT, { method: 'POST', body: payload, signal: controller.signal })), error => error && error.name === 'AbortError')
+  assert.equal(baseCalls, 0, 'aborted request is not forwarded upstream')
+})
+
 test('path candidate extraction ignores http urls and captures quoted spaces', () => {
   assert.deepEqual(extractMediaPathCandidates('听 @"/tmp/voice note.wav"，别看 https://example.com/x.mp3，看 `clip.mp4`'), ['/tmp/voice note.wav', 'clip.mp4'])
 })

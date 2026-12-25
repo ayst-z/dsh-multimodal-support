@@ -885,7 +885,16 @@ export function createNativeMediaFetch(baseFetch, readMedia, options = {}) {
     const purpose = typeof options.resolvePurpose === 'function' ? options.resolvePurpose() : options.purpose
     if (purpose !== undefined && purpose !== null) return baseFetch(input, init)
 
+    const requestSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined)
+    const throwIfAborted = () => {
+      if (!requestSignal?.aborted) return
+      const error = new Error('The operation was aborted.')
+      error.name = 'AbortError'
+      throw error
+    }
+    throwIfAborted()
     const rawBody = await readBodyString(input, init)
+    throwIfAborted()
     if (rawBody === undefined) return baseFetch(input, init)
     let body
     try { body = JSON.parse(rawBody) } catch { return baseFetch(input, init) }
@@ -917,9 +926,11 @@ export function createNativeMediaFetch(baseFetch, readMedia, options = {}) {
       else if (protocol === 'google') result = await transformGoogleBody(body, readMedia, transformOptions)
       else result = await transformResponsesBody(body, readMedia, transformOptions)
     } catch (error) {
+      if (error?.name === 'AbortError' || requestSignal?.aborted) throw error
       options.logger?.warn?.('dsh-multimodal-support: request conversion failed; forwarding unchanged' + (error?.code ? ' (' + error.code + ')' : ''))
       return baseFetch(input, init)
     }
+    throwIfAborted()
     if (!result.changed) return baseFetch(input, init)
 
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
@@ -934,10 +945,13 @@ export function createNativeMediaFetch(baseFetch, readMedia, options = {}) {
       ? baseFetch(new Request(input, { ...init, body: payload, headers }))
       : baseFetch(input, { ...init, body: payload, headers })
 
+    throwIfAborted()
     const firstResponse = await send(serialized)
     if (fallbackable.length === 0) return firstResponse
 
+    throwIfAborted()
     const reason = await mediaRejectionReason(firstResponse)
+    throwIfAborted()
     if (!reason) return firstResponse
 
     logRegularFileFallback(options, 'upstream rejected native media input (' + reason + '); retrying once with ' + fallbackable.length + ' regular file part(s) for ' + model)
@@ -946,8 +960,10 @@ export function createNativeMediaFetch(baseFetch, readMedia, options = {}) {
 
     let fallbackResponse
     try {
+      throwIfAborted()
       fallbackResponse = await send(JSON.stringify(body))
     } catch (error) {
+      if (error?.name === 'AbortError' || requestSignal?.aborted) throw error
       logRegularFileFallback(options, 'regular-file retry could not be sent (' + (error?.message || String(error)) + '); returning the original error')
       return firstResponse
     }

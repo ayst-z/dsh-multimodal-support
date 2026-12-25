@@ -1089,19 +1089,21 @@ DSH 的 `danger-full-access` 权限预设会把 `approval` 策略设为 `never`�
 | `injectGuidance` | `true` | boolean | 转换请求时是否在系统提示中追加原生感知提示（告知模型下方附加了原生音视频/文档输入） |
 | `includeHistory` | `true` | boolean | 是否包含历史用户轮次的媒体；关闭后只处理最新用户轮次和当前工具结果，减少重复上传字节 |
 | `targetHosts` | `["opencode.ai", "api.kimi.com", "api.xiaomimimo.com", "api.minimax.cn"]` | string[] | 允许接收媒体字节的 HTTPS 域名列表（仅匹配 HTTPS；**把自定义域名加入即授权向其发送本地媒体**） |
-| `maxVideoSizeMiB` | `40` | number，0–4096 MiB | 单个视频最大体积 MiB（`0` = 不限体积，仍受总预算约束） |
-| `maxAudioSizeMiB` | `20` | number，0–1024 MiB | 单个音频最大体积 MiB（`0` = 不限） |
-| `maxPdfSizeMiB` | `32` | number，0–1024 MiB | 单个 PDF 最大体积 MiB（`0` = 不限） |
+| `maxVideoSizeMiB` | `0`（默认不限） | number，0–4096 MiB | 单个视频最大体积 MiB；默认不限，仅当时长超过上限才拒绝。显式设有限值后，超限视频会在上传前自动压缩到上限内 |
+| `maxAudioSizeMiB` | `0`（默认不限） | number，0–1024 MiB | 单个音频最大体积 MiB（`0` = 不限，默认） |
+| `maxPdfSizeMiB` | `0`（默认不限） | number，0–1024 MiB | 单个 PDF 最大体积 MiB（`0` = 不限，默认） |
 | `maxVideoDurationSeconds` | `600` | number，0–86400 秒 | 单个视频最大时长秒数（`0` = 不限时长） |
 | `maxAudioDurationSeconds` | `1800` | number，0–86400 秒 | 单个音频最大时长秒数（`0` = 不限时长） |
 | `allowUnknownDuration` | `false` | boolean | 在设置了时长上限（>0）时，是否仍允许解析不出时长的音视频文件被内联（false 则拦截） |
-| `maxTotalMediaSizeMiB` | `80` | number，0–1024 MiB | 单次请求内联媒体**原始字节总预算** MiB（超出预算的后续媒体跳过，`0` = 不限） |
+| `maxTotalMediaSizeMiB` | `0`（默认不限） | number，0–1024 MiB | 单次请求内联媒体**原始字节总预算** MiB（超出预算的后续媒体跳过，`0` = 不限，默认） |
 | `modelOverrides` | `[]` | string[]（表单每行一条） | 逐模型模态覆盖：`<模型>: video,pdf` 或 `<provider>/<模型>: audio`，在 DSH 已声明模态之上 OR 并集追加；保存校验非法/重复目标；`disabledModels` 仍优先。详见[`modelOverrides` 写法](#modeloverrides-写法) |
 | `disabledModels` | `[]` | string[]（表单逗号分隔） | 强制排除桥接与媒体读取工具的模型 ID（或 `provider/model`），不区分大小写，优先级最高 |
 | `mediaPreview` | `true` | boolean | 客户端展示偏好：控制轮次末尾生成结果预览区（`GenerationTurnTail`）是否显示媒体预览，并作为预览开关注入媒体/生成工具行（预览加载失败回退文件卡，不影响请求桥接与工具准入） |
 | `mediaAutoplay` | `false` | boolean | 客户端展示偏好：控制生成媒体预览出现时是否自动播放（传给 `<video>` 预览的 `autoPlay`，默认关闭） |
 
 - **生效与持久化**：18 项全部 `.volatile()`，保存即生效并持久化到 profile 补丁文件；16 项宿主字段由桥接与媒体工具共同读取，`mediaPreview` / `mediaAutoplay` 只影响浏览器端展示，不改变任何出网数据。
+- **默认只限制时长、不限制大小**：`maxVideoSizeMiB` / `maxAudioSizeMiB` / `maxPdfSizeMiB` / `maxTotalMediaSizeMiB` 默认均为 `0`（不限），默认只保留 `maxVideoDurationSeconds=600` / `maxAudioDurationSeconds=1800` 时长上限。大视频（如 69MB/207MB 手机 4K 视频）在时长内会直接原生上传并由桥接内联，不再只给模型文件元数据。
+- **显式大小上限下的自动压缩**：如果手动把大小上限设为有限值，超过上限的视频会在原生上传前通过本机 `ffmpeg` 自动压缩到上限内（1080p H.264/AAC MP4，按目标大小与时长计算码率），再走原生上传；输入框显示「正在压缩视频…」。
 - **媒体体积上限同时作用于工具**：`maxVideoSizeMiB` 等限制不仅在后台路径扫描/附件转换时生效，`read_video` 等工具读取本地文件时也按 `maxBytesFor` 检查；时长与 `allowUnknownDuration` 同样在工具读取阶段就裁决。
 
 ### 会话头组件 `dsh-opencode-session-header` 的 6 项设置（`rules` + 5 个兼容旧字段）
@@ -1214,7 +1216,7 @@ npm pack --dry-run
 npm pack
 ```
 
-- **测试规模与实测结果**：当前全量测试为 **335 项**，`node --test` 实测 **pass 335 / fail 0** 通过（退出码 0）。构成：2.0.0 基线 305 项 + 自带技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件模型行内输入类型复选框新增 `bridge-models` 4 项、`client-bridge-input-types` 5 项，合计 335。测试全部在临时目录运行，使用源码中硬编码的假凭据与 mock `fetch` / 假 jobs 注册表，不访问真实外部服务也不读真实凭据文件。
+- **测试规模与实测结果**：当前全量测试为 **344 项**，`node --test` 实测 **pass 344 / fail 0** 通过（退出码 0）。构成：2.0.0 基线 305 项 + 自带技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件模型行内输入类型复选框新增 `bridge-models` 4 项、`client-bridge-input-types` 5 项；视频压缩上传与停止信号新增 `bridge-video` 5 项、`client-native` 3 项、`media` 1 项，合计 344。测试全部在临时目录运行，使用源码中硬编码的假凭据与 mock `fetch` / 假 jobs 注册表，不访问真实外部服务也不读真实凭据文件。
 - **2.1.0 新增/重点测试文件**：基础批 `test/gen-approval.test.js`（现 **10 项**）、`test/gen-background.test.js`、`test/gen-mimo-tts.test.js`、`test/gen-invocation-skill.test.js`（3 项，验证新简明技能常量与释放）、`test/pricing-meter.test.js`、`test/pricing-routes.test.js`、`test/balance-polling.test.js`、`test/client-confirm-settings.test.js`、`test/client-pricing.test.js`、`test/client-balance.test.js`；本轮增量新增 **`test/gen-batch.test.js`（10 项**：6 工具无 preferences 返回 `needs_questions` 及 question id 序列/`sizeTable` 值/TTS instructions 文案与握手无副作用，`preferences` 放行单任务，image 3 个 `tasks` 并发共 1 个 `jobId` 落 3 文件记 3 条同 `jobId` usage 与多条 Markdown 渲染，混合成败部分成功 `completed` 与全失败 `failed`，`image_edit`/`audio_generate`/`video_generate` tasks，整批预检失败不建 job 不调上游与 无数量上限（`tasks` 10 个与 `output_count` 9 均接受）、任务项 `output_count` 被忽略且不多报用量、空 `tasks` / `output_count: 0` 拒绝，`output_count: 3` 无两步确认码展开，以及无 jobs 同步回退批量对象与 `render` 多块/`presentationMeta` 为 `null`）、**`test/confirmations-route.test.js`（1 项**：`/confirmations` 前缀路由 `auth: "required"`，owner 200 读到 `confirmation` 且序列化不含 `apiKey`、未知 id 404、POST 405、非 owner 401/403）、**`test/client-confirm-card.test.js`（5 项**：`conversation.composer` 槽位 `priority: -20` 与 `select` 只接管 `confirm-generation*` + approval intent；一级摘要/费用/超时/chips ≤5/任务列表与二三级折叠；琥珀警示、超时 0、`preferences.skipped` 无 chips 与英文文案；`matched.answer` 载荷、提交中禁用、失败恢复可点与 Enter/Esc；详情 404 或网络失败回退 `question.detail` 且按钮可用）。更新适配的测试还包括 `test/gen-host-tools.test.js`、`test/gen-background.test.js`、`test/pricing-meter.test.js`、`test/gen-host-v2.test.js`、`test/gen-integration.test.js`、`test/gen-prompts.test.js`（`sizeRuleText` 新提示断言）。测试目录现有 **40 个** `*.test.js` 文件（基线 37 个 + 新增 3 个；`docs/DETAIL.md` 有全量清单）。
 - **打包发布检查（与「小图片不随包附带」相关）**：
   - `package.json` 的 `files` 数组采用白名单制（不含 `"."` 或通配根目录），npm 默认也不会把未列入白名单的 `.github/`、`test/` 打进包（`.gitignore` 仅忽略 `node_modules/`、`*.log`、`*.tgz` 等）。

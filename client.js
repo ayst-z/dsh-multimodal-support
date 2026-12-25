@@ -276,6 +276,87 @@ window.__ModuleLoader__.load({
       } catch {}
       return file && typeof file.path === 'string' && file.path ? file.path : ''
     }
+    const BRIDGE_MEDIA_LIMITS_ENDPOINT = '/api/dsh-multimodal-support/bridge/media-limits'
+    const BRIDGE_COMPRESS_VIDEO_ENDPOINT = '/api/dsh-multimodal-support/bridge/compress-video'
+    const BRIDGE_VIDEO_EXT_RE = /\.(mp4|mov|avi)$/i
+    function isBridgeVideoFile(file) {
+      if (!file || typeof file !== 'object') return false
+      const name = typeof file.name === 'string' ? file.name : ''
+      if (BRIDGE_VIDEO_EXT_RE.test(name)) return true
+      const type = typeof file.type === 'string' ? file.type.toLowerCase() : ''
+      return type === 'video/mp4' || type === 'video/quicktime' || type === 'video/x-msvideo' || type === 'video/avi' || type === 'video/mov'
+    }
+    function bridgeFetchImpl(fetchImpl) {
+      if (typeof fetchImpl === 'function') return fetchImpl
+      if (typeof fetch === 'function') return fetch
+      try { if (typeof globalThis !== 'undefined' && typeof globalThis.fetch === 'function') return globalThis.fetch.bind(globalThis) } catch {}
+      return null
+    }
+    async function fetchBridgeMediaLimits(fetchImpl) {
+      const doFetch = bridgeFetchImpl(fetchImpl)
+      if (!doFetch) return null
+      try {
+        const res = await doFetch(BRIDGE_MEDIA_LIMITS_ENDPOINT, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+        if (!res || res.ok === false || typeof res.json !== 'function') return null
+        const data = await res.json()
+        return data && data.ok !== false ? data : null
+      } catch { return null }
+    }
+    async function compressBridgeVideoFile(file, localPath, maxBytes, fetchImpl) {
+      const doFetch = bridgeFetchImpl(fetchImpl)
+      if (!doFetch) throw new Error('fetch unavailable')
+      const res = await doFetch(BRIDGE_COMPRESS_VIDEO_ENDPOINT, {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', Accept: 'video/mp4, application/json' },
+        body: JSON.stringify({ path: localPath, maxBytes }),
+      })
+      if (!res || res.ok === false) throw new Error('video compression failed (HTTP ' + String(res && res.status || 'error') + ')')
+      const type = String(res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-type') || '' : '')
+      if (type && !/^video\//i.test(type)) throw new Error('video compression returned ' + type)
+      const blob = typeof res.blob === 'function' ? await res.blob() : null
+      if (!blob || !(blob.size > 0)) throw new Error('video compression returned no bytes')
+      const FileCtor = typeof File === 'function' ? File : (typeof globalThis !== 'undefined' && typeof globalThis.File === 'function' ? globalThis.File : null)
+      if (!FileCtor) throw new Error('File constructor unavailable')
+      const base = String(file && file.name || 'video.mp4').replace(/\.[^.]+$/, '') || 'video'
+      return new FileCtor([blob], base + '.mp4', { type: 'video/mp4', lastModified: typeof file.lastModified === 'number' ? file.lastModified : Date.now() })
+    }
+    // Before the native upload, compress oversized videos with the plugin host's ffmpeg route so
+    // the ordinary native upload + bridge can inline them instead of leaving only a file handle.
+    async function prepareBridgeUploadFiles(list, opts) {
+      const o = opts || {}
+      const videos = list.filter(file => isBridgeVideoFile(file) && Number.isFinite(file.size) && file.size > 0)
+      if (videos.length === 0) return list
+      const limits = await fetchBridgeMediaLimits(o.fetchImpl)
+      // New defaults are unlimited (0/null): only compress when the user explicitly configured a finite cap.
+      const maxVideoBytes = limits && Number.isFinite(limits.maxVideoBytes) && limits.maxVideoBytes > 0 ? limits.maxVideoBytes : 0
+      const maxTotalBytes = limits && Number.isFinite(limits.maxTotalMediaBytes) && limits.maxTotalMediaBytes > 0 ? limits.maxTotalMediaBytes : 0
+      const caps = [maxVideoBytes, maxTotalBytes].filter(value => value > 0)
+      if (caps.length === 0) return list
+      const cap = Math.min(...caps)
+      const oversized = videos.filter(file => file.size > cap)
+      if (oversized.length === 0) return list
+      const pathFor = typeof o.pathFor === 'function' ? o.pathFor : defaultLocalPathForFile
+      const perFileCap = Math.max(256 * 1024, Math.floor((maxTotalBytes > 0 ? Math.min(maxVideoBytes > 0 ? maxVideoBytes : maxTotalBytes, maxTotalBytes / oversized.length) : maxVideoBytes) * 0.94))
+      const out = []
+      for (const file of list) {
+        if (!oversized.includes(file)) { out.push(file); continue }
+        let localPath = ''
+        try { localPath = String(pathFor(file) || '').trim() } catch { localPath = '' }
+        try { if (typeof o.onCompressStart === 'function') o.onCompressStart(file) } catch {}
+        try {
+          if (!localPath) throw new Error('local path unavailable')
+          const compressed = await compressBridgeVideoFile(file, localPath, perFileCap, o.fetchImpl)
+          out.push(compressed)
+          try { if (typeof o.onCompressed === 'function') o.onCompressed(file, compressed) } catch {}
+        } catch (error) {
+          try { if (typeof o.onCompressError === 'function') o.onCompressError(file, error) } catch {}
+          out.push(file)
+        } finally {
+          try { if (typeof o.onCompressEnd === 'function') o.onCompressEnd(file) } catch {}
+        }
+      }
+      return out
+    }
     // Unified file intake bridge used by BOTH the hidden file input change and drag-drop.
     // Main/normal sessions upload via native createDrafts + addAttachments; subagent
     // sessions (Host rejects file parts with subagent/attachment-invalid) and failed
@@ -283,26 +364,25 @@ window.__ModuleLoader__.load({
     // autoScanUserPaths inlines on send, plus local visual preview cards via callback.
     function createComposerFileBridge(opts) {
       const o = opts || {}
-      return function bridgeFiles(files) {
-        const list = Array.from(files || [])
-        if (list.length === 0) return false
+      const pathFor = typeof o.pathFor === 'function' ? o.pathFor : defaultLocalPathForFile
+      const uploadNative = list => {
         const conv = o.conversation
         const ia = o.inputActions
-        const canDraft = Boolean(o.sessionId !== undefined && conv && typeof conv.createDrafts === 'function' && ia && typeof ia.addAttachments === 'function')
-        const preferMention = typeof o.getPreferPathMention === 'function' ? Boolean(o.getPreferPathMention()) : Boolean(o.preferPathMention)
+        if (!(o.sessionId !== undefined && conv && typeof conv.createDrafts === 'function' && ia && typeof ia.addAttachments === 'function')) return false
         const uploadImages = o.uploadImages === undefined ? true : Boolean(o.uploadImages)
-        if (!preferMention && canDraft) {
-          let drafts = null
-          try { drafts = conv.createDrafts(o.sessionId, list, uploadImages) } catch { drafts = null }
-          const arr = drafts ? (Array.isArray(drafts) ? drafts : Array.from(drafts)) : []
-          if (arr.length > 0) {
-            let added = false
-            try { added = Boolean(ia.addAttachments(arr.map(d => d.id))) } catch { added = false }
-            if (added) return true
-          }
-          try { if (conv.releaseDraftAttachments) conv.releaseDraftAttachments(drafts) } catch {}
+        let drafts = null
+        try { drafts = conv.createDrafts(o.sessionId, list, uploadImages) } catch { drafts = null }
+        const arr = drafts ? (Array.isArray(drafts) ? drafts : Array.from(drafts)) : []
+        if (arr.length > 0) {
+          let added = false
+          try { added = Boolean(ia.addAttachments(arr.map(d => d.id))) } catch { added = false }
+          if (added) return true
         }
-        const pathFor = typeof o.pathFor === 'function' ? o.pathFor : defaultLocalPathForFile
+        try { if (conv.releaseDraftAttachments) conv.releaseDraftAttachments(drafts) } catch {}
+        return false
+      }
+      const fallbackMentions = list => {
+        const ia = o.inputActions
         const items = []
         for (const f of list) {
           let p = ''
@@ -317,6 +397,26 @@ window.__ModuleLoader__.load({
         try { ia.setDraft(nextText) } catch { return false }
         try { if (o.onPathMentionAdded) o.onPathMentionAdded(items, nextText) } catch {}
         return true
+      }
+      return function bridgeFiles(files) {
+        const list = Array.from(files || [])
+        if (list.length === 0) return false
+        const preferMention = typeof o.getPreferPathMention === 'function' ? Boolean(o.getPreferPathMention()) : Boolean(o.preferPathMention)
+        const hasSizedVideo = list.some(file => isBridgeVideoFile(file) && Number.isFinite(file.size) && file.size > 0)
+        if (!preferMention && hasSizedVideo) {
+          // Oversized videos must be compressed before the native upload; keep the intake
+          // callback synchronous so the picker/drop handlers can prevent the kernel path.
+          void prepareBridgeUploadFiles(list, {
+            pathFor, fetchImpl: o.fetchImpl,
+            onCompressStart: o.onCompressStart, onCompressEnd: o.onCompressEnd,
+            onCompressed: o.onCompressed, onCompressError: o.onCompressError,
+          }).then(prepared => {
+            if (!uploadNative(prepared)) fallbackMentions(list)
+          }).catch(() => { if (!uploadNative(list)) fallbackMentions(list) })
+          return true
+        }
+        if (!preferMention && uploadNative(list)) return true
+        return fallbackMentions(list)
       }
     }
     function collectComposerFileInputs(rootEl) {
@@ -1436,7 +1536,9 @@ window.__ModuleLoader__.load({
       const onRetry = props.onRetryFile
       const t = makeConvT(props.t)
       const inlineLabel = convPrefersEnglish(props.t) ? t('attachment.inlineOnSend') : '发送时随消息内联'
+      const compressLabel = convPrefersEnglish(props.t) ? 'Compressing video…' : '正在压缩视频…'
       const [preview, setPreview] = React.useState(null)
+      const [compressing, setCompressing] = React.useState([])
       const [dragActive, setDragActive] = React.useState(false)
       const dragDepth = React.useRef(0)
       const rootRef = React.useRef(null)
@@ -1456,9 +1558,12 @@ window.__ModuleLoader__.load({
       const inlineCardsRef = React.useRef(inlineCards)
       inlineCardsRef.current = inlineCards
       const bridgeOptsRef = React.useRef({})
+      const compressKeyOf = file => String(file && file.name || 'video') + ':' + String(file && file.size || 0) + ':' + String(file && file.lastModified || 0)
       bridgeOptsRef.current = {
         sessionId: props.sessionId, conversation: props.conversation, inputActions: props.inputActions,
         uploadImages: !isSubSession, isSub: isSubSession,
+        onCompressStart: file => { const key = compressKeyOf(file); setCompressing(prev => prev.some(c => c.id === key) ? prev : [...prev, { id: key, name: String(file && file.name || 'video') }]) },
+        onCompressEnd: file => { const key = compressKeyOf(file); setCompressing(prev => prev.filter(c => c.id !== key)) },
       }
       const pathAddedCbRef = React.useRef(null)
       if (!pathAddedCbRef.current) {
@@ -1487,6 +1592,7 @@ window.__ModuleLoader__.load({
             sessionId: cur.sessionId, conversation: cur.conversation, inputActions: cur.inputActions,
             uploadImages: cur.uploadImages, getPreferPathMention: () => bridgeOptsRef.current.isSub,
             getDraft: () => draftTextRef.current, onPathMentionAdded: pathAddedCbRef.current,
+            onCompressStart: cur.onCompressStart, onCompressEnd: cur.onCompressEnd,
           })
           return bridge(files)
         }
@@ -1575,6 +1681,10 @@ window.__ModuleLoader__.load({
         items.length > 0 ? h('div', { className: 'mmatt-railOuter' }, h(ComposerAttachmentRail, {
           items, labels: { group: t('attachment.pending'), scrollLeft: t('attachment.scrollLeft'), scrollRight: t('attachment.scrollRight') }, renderItem,
         })) : null,
+        compressing.length > 0 ? h('div', { className: 'mm-inlineRail', 'data-compressing-rail': '1' },
+          ...compressing.map(c => h('div', { key: c.id, className: 'mm-inlineCard', 'data-compressing-card': c.id },
+            h('span', { className: 'mm-inlineName', title: c.name }, c.name),
+            h('span', { className: 'mm-inlineBadge', 'data-compressing-badge': '1' }, compressLabel)))) : null,
         inlineCards.length > 0 ? h('div', { className: 'mm-inlineRail', 'data-inline-rail': '1' },
           ...inlineCards.map(c => h('div', { key: c.id, className: 'mm-inlineCard', 'data-inline-card': c.id },
             c.thumbUrl && c.kind === 'image' ? h('img', { className: 'mm-inlineThumb', src: c.thumbUrl, alt: c.name }) : null,

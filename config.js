@@ -10,13 +10,13 @@ export const MultimodalConfig = z.object({
   injectGuidance: z.boolean().description('Append native-perception guidance to the system prompt on converted requests.').default(true).volatile(),
   includeHistory: z.boolean().description('Include media from earlier user turns instead of only the latest user turn.').default(true).volatile(),
   targetHosts: z.array(z.string()).description('Allowed HTTPS hostnames that may receive media bytes.').default(['opencode.ai', 'api.kimi.com', 'api.xiaomimimo.com', 'api.minimax.cn']).volatile(),
-  maxVideoSizeMiB: z.number().min(0).max(4096).description('Maximum single video size in MiB (0 = unlimited).').default(40).volatile(),
-  maxAudioSizeMiB: z.number().min(0).max(1024).description('Maximum single audio size in MiB (0 = unlimited).').default(20).volatile(),
-  maxPdfSizeMiB: z.number().min(0).max(1024).description('Maximum single PDF size in MiB (0 = unlimited).').default(32).volatile(),
+  maxVideoSizeMiB: z.number().min(0).max(4096).description('Maximum single video size in MiB (0 = unlimited, the default).').default(0).volatile(),
+  maxAudioSizeMiB: z.number().min(0).max(1024).description('Maximum single audio size in MiB (0 = unlimited, the default).').default(0).volatile(),
+  maxPdfSizeMiB: z.number().min(0).max(1024).description('Maximum single PDF size in MiB (0 = unlimited, the default).').default(0).volatile(),
   maxVideoDurationSeconds: z.number().min(0).max(86400).description('Maximum single video duration in seconds (0 = unlimited).').default(600).volatile(),
   maxAudioDurationSeconds: z.number().min(0).max(86400).description('Maximum single audio duration in seconds (0 = unlimited).').default(1800).volatile(),
   allowUnknownDuration: z.boolean().description('Allow media whose duration cannot be parsed when a duration limit is active.').default(false).volatile(),
-  maxTotalMediaSizeMiB: z.number().min(0).max(1024).description('Maximum combined raw media bytes inlined per request in MiB (0 = unlimited).').default(80).volatile(),
+  maxTotalMediaSizeMiB: z.number().min(0).max(1024).description('Maximum combined raw media bytes inlined per request in MiB (0 = unlimited, the default).').default(0).volatile(),
   // Self-contained on purpose: the settings service rebuilds this transform from Function.prototype.toString().
   modelOverrides: z.transform(z.array(z.string()), function validateModelOverrides(list) {
     if (!Array.isArray(list)) throw new Error('modelOverrides must be a list of strings')
