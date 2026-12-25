@@ -15,7 +15,7 @@
 - **小米 MiMo TTS**：`mimo-tts` 免费免确认，支持朗读/唱歌/声音克隆/音色设计。
 - **计价器与用量账本**：价目表默认留空，确认卡显示预估费用或「未配置价目表」提示；`usage.json` 记录每次成功生成；账户余额轮询支持 Moonshot/DeepSeek/MiniMax。
 - **自带调用技能 `media-generation`**：只含简明申请生成流程规则，详细用法见文档；原生设置 UI 重做（「模型 / 设置」双选项卡 + 六张设置卡）。
-- **输入桥接**：视频/音频/PDF 原生输入（OpenAI Chat/Responses、Anthropic Messages、Google generateContent），`read_video`/`read_audio`/`read_pdf`/`load_media`，发送容错与子代理支持；桥接插件自身在「设置 → 模型」页底部渲染输入类型勾选面板（文本/图片/音频/视频/PDF，无需改 DSH 内核）。
+- **输入桥接**：视频/音频/PDF 原生输入（OpenAI Chat/Responses、Anthropic Messages、Google generateContent），`read_video`/`read_audio`/`read_pdf`/`load_media`，发送容错与子代理支持；桥接插件自身在每个模型展开后的原生「输入类型」行（文本 / 图片 右侧）注入 音频 / 视频 / PDF 复选框，勾选即写回 `modelOverrides`（无需改 DSH 内核）。
 
 三个组件：`dsh-multimodal`（桥接）、`dsh-opencode-session-header`（会话头）、`dsh-multimodal-generation`（生成），默认全部开启。
 
@@ -47,7 +47,7 @@
 - **Xiaomi MiMo TTS**: `mimo-tts`, free and exempt from confirmation — speech, singing, voice clone and voice design.
 - **Price list and usage ledger**: empty by default; the card shows an estimate or a missing-price-list notice; `usage.json` records each successful task; account balance polling for Moonshot/DeepSeek/MiniMax.
 - **Bundled `media-generation` skill**: concise application-flow rules only, with detailed usage in the docs; redesigned native settings UI (Model/Settings tabs and six settings cards).
-- **Input bridge**: native video/audio/PDF input across OpenAI Chat/Responses, Anthropic Messages and Google generateContent; `read_video`/`read_audio`/`read_pdf`/`load_media`; send fallback and subagent support; the bridge plugin itself renders an input-type checkbox panel (Text/Image/Audio/Video/PDF) at the bottom of Settings → Models, without modifying DSH core.
+- **Input bridge**: native video/audio/PDF input across OpenAI Chat/Responses, Anthropic Messages and Google generateContent; `read_video`/`read_audio`/`read_pdf`/`load_media`; send fallback and subagent support; the bridge plugin itself injects Audio/Video/PDF checkboxes directly into each model row's native Input types line in Settings → Models (next to Text/Image), writing back to `modelOverrides` without modifying DSH core.
 
 Three components: `dsh-multimodal` (bridge), `dsh-opencode-session-header` (session header) and `dsh-multimodal-generation` (generation), all enabled by default.
 

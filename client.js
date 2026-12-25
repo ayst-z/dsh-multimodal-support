@@ -57,7 +57,7 @@ window.__ModuleLoader__.load({
       maxTotalMediaSizeMiB: 'Max total media per request (MiB)', maxTotalMediaSizeMiBHint: 'Combined raw media cap for one request (guards against history bloat). 0 = unlimited.',
       targetHosts: 'Allowed target hosts', targetHostsHint: 'Comma-separated HTTPS hostnames allowed to receive media bytes.',
       modelOverrides: 'Model capability overrides (one per line)',
-      modelOverridesHint: 'Advanced line-based override editor. You can also tick checkboxes in Settings → Models → "Input types (multimodal bridge)" (rendered by this plugin). Adds media kinds on top of modalities declared in DSH model settings; excluded models below still win.',
+      modelOverridesHint: 'Advanced line-based override editor. You can also tick the 音频 / 视频 / PDF checkboxes injected by this plugin directly into each model row\'s native 输入类型 line in Settings → Models. Adds media kinds on top of modalities declared in DSH model settings; excluded models below still win.',
       modelOverridesPlaceholder: 'model-id: video,pdf\nprovider/model: audio',
       invalidModelOverrides: 'Invalid override. Use one "model" or "provider/model: video,audio,pdf" entry per line, with no duplicate targets or empty values.',
       disabledModels: 'Excluded models', disabledModelsHint: 'Model IDs that must never receive bridged media (comma-separated).',
@@ -97,7 +97,7 @@ window.__ModuleLoader__.load({
       maxTotalMediaSizeMiB: '单次请求媒体总体积上限 (MiB)', maxTotalMediaSizeMiBHint: '单次请求内联所有媒体原始字节总和上限，防止历史累积过大。0 表示不限。',
       targetHosts: '允许的目标域名', targetHostsHint: '允许接收媒体字节的 HTTPS 域名，用逗号分隔。',
       modelOverrides: '模型能力覆盖（每行一条）',
-      modelOverridesHint: '高级按行编辑。也可以到「设置 → 模型」页底部的「输入类型（多模态桥接）」直接用复选框勾选（由本插件渲染）。在 DSH 模型设置声明的模态之外做并集追加；下方排除名单优先级最高。',
+      modelOverridesHint: '高级按行编辑。也可以直接在每个模型展开后的「输入类型」行（文本 / 图片 右侧）勾选由本插件注入的 音频 / 视频 / PDF 复选框。在 DSH 模型设置声明的模态之外做并集追加；下方排除名单优先级最高。',
       modelOverridesPlaceholder: 'model-id: video,pdf\nprovider/model: audio',
       invalidModelOverrides: '覆盖条目无效：每行填写「模型ID 或 provider/模型ID: video,audio,pdf」，不允许空项、未知模态或重复目标。',
       disabledModels: '禁用媒体桥接的模型', disabledModelsHint: '即使模型声明了对应模态或在上方覆盖中列出，也一律排除的模型 ID，逗号分隔。',
@@ -108,7 +108,7 @@ window.__ModuleLoader__.load({
       bridgeInputLoading: '正在加载模型列表…',
       bridgeInputLoadFailed: '无法加载模型列表。',
       bridgeInputEmpty: '当前供应商路由没有返回任何模型。',
-      bridgeInputInvalid: '桥接设置里草稿的「模型能力覆盖」有无效条目，请先到桥接设置修正后再使用这些复选框。',
+      bridgeInputInvalid: '配置里的「模型能力覆盖」存在无效条目，请先在桥接设置中修正后再使用这些复选框。',
       bridgeInputNativeLocked: '该类型由 DSH 模型设置原生声明，请到上方该模型的「模型选项」修改。',
       bridgeInputDisabled: '已被 disabledModels 排除',
       bridgeInputUnsaved: '有未保存的改动',
@@ -5497,11 +5497,10 @@ usageTitle: 'Usage & cost', usageToday: 'Today', usageMonth: 'This month', usage
               vf('providers', 'invalidList'), vf('matchHost'), vf('header'), vf('prefix'), vf('traceFile')))))
     }
 
-    // ── Bridge-side input-type checkboxes (rendered into the native Models footer slot) ──
+    // ── Bridge-side inline input-type checkboxes (injected into every native model row) ──
     // The plugin never patches DSH core: it reads the live model catalog through its own
-    // private host route and renders native Checkbox controls from plugin code. Editable
-    // columns are the bridge media kinds (audio/video/pdf) stored in modelOverrides; text
-    // and image reflect DSH's own declarations (read-only here).
+    // private host route and augments the native "输入类型" fieldset of the Models editor
+    // with 音频 / 视频 / PDF checkboxes backed by the bridge modelOverrides config.
     const BRIDGE_MODELS_ENDPOINT = '/api/dsh-multimodal-support/bridge/models'
     const BRIDGE_INPUT_KINDS = ['text', 'image', 'audio', 'video', 'pdf']
     const BRIDGE_MEDIA_INPUT_KINDS = ['audio', 'video', 'pdf']
@@ -5596,150 +5595,287 @@ usageTitle: 'Usage & cost', usageToday: 'Today', usageMonth: 'This month', usage
       return list.includes(id) || list.includes(full)
     }
 
-    function groupBridgeModels(models) {
-      const grouped = []
-      const byProvider = new Map()
-      for (const model of Array.isArray(models) ? models : []) {
-        if (!model || typeof model.id !== 'string' || !model.id) continue
-        const provider = String(model.provider || '')
-        let group = byProvider.get(provider)
-        if (!group) {
-          group = { provider, providerName: String(model.providerName || provider), models: [] }
-          byProvider.set(provider, group)
-          grouped.push(group)
+    function readBridgeInputRowContext(fieldset) {
+      let fiber = null
+      try {
+        for (const key of Object.keys(fieldset || {})) {
+          if (key.startsWith('__reactFiber$')) { fiber = fieldset[key]; break }
         }
-        group.models.push(model)
+      } catch { fiber = null }
+      let model = null
+      let field = ''
+      let fallback = []
+      let provider = ''
+      for (let depth = 0; fiber && depth < 40; depth++) {
+        const props = fiber.memoizedProps
+        if (props && typeof props === 'object') {
+          if (!model && props.model && typeof props.model === 'object' && typeof props.field === 'string' && typeof props.onChange === 'function') {
+            model = props.model
+            field = props.field
+            fallback = Array.isArray(props.fallback) ? props.fallback : []
+          }
+          if (!provider && typeof props.provider === 'string' && props.provider.trim()) provider = props.provider.trim()
+          if (!provider && props.probe && typeof props.probe === 'object' && typeof props.probe.provider === 'string' && props.probe.provider.trim()) provider = props.probe.provider.trim()
+          if (model && provider) break
+        }
+        fiber = fiber.return
       }
-      grouped.sort((a, b) => a.providerName < b.providerName ? -1 : a.providerName > b.providerName ? 1 : a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0)
-      for (const group of grouped) group.models.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-      return grouped
+      if (!model) return null
+      const id = typeof model.id === 'string' ? model.id.trim() : ''
+      if (!id) return null
+      const declared = new Set()
+      const collect = list => { if (Array.isArray(list)) for (const k of list) if (typeof k === 'string' && k.trim()) declared.add(k.trim().toLowerCase()) }
+      collect(field ? model[field] : undefined)
+      if (field !== 'inputModalities') collect(model.inputModalities)
+      collect(fallback)
+      return { modelId: id, provider, field, declared }
     }
 
-    const BRIDGE_INPUT_CSS = [
-      '.mmb-wrap{margin-top:20px;padding-top:14px;border-top:0.5px solid var(--dsw-alias-border-l1);display:flex;flex-direction:column;gap:10px;color:var(--dsw-alias-label-primary)}',
-      '.mmb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}',
-      '.mmb-title{margin:0;font-size:13px;line-height:22px;font-weight:500;color:var(--dsw-alias-label-primary)}',
-      '.mmb-hint{margin:2px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
-      '.mmb-state{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
-      '.mmb-error{color:var(--dsw-alias-state-error-primary)}',
-      '.mmb-card{min-width:0;overflow:hidden;border:0.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-1))}',
-      '.mmb-scroll{overflow-x:auto}',
-      '.mmb-provider{padding:8px 12px 6px;font-size:12px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border-top:0.5px solid var(--dsw-alias-border-l1)}',
-      '.mmb-group:first-child .mmb-provider{border-top:0}',
-      '.mmb-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;min-height:40px;padding:6px 12px;border-top:0.5px solid var(--dsw-alias-border-l1)}',
-      '.mmb-model{display:flex;flex-direction:column;gap:1px;min-width:150px;flex:1 1 180px}',
-      '.mmb-modelName{font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);word-break:break-word}',
-      '.mmb-modelId{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);word-break:break-all}',
-      '.mmb-opts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}',
-      '.mmb-opt{display:inline-flex;align-items:center}',
-      '.mmb-optNative{opacity:.78}',
-      '.mmb-badge{display:inline-block;align-self:flex-start;margin-top:2px;padding:0 6px;border-radius:999px;font-size:11px;line-height:18px;color:var(--dsw-alias-state-error-primary);border:0.5px solid var(--dsw-alias-border-l2)}',
-      '.mmb-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}',
-      '.mmb-dirty{margin-right:auto;font-size:12px;line-height:18px;color:var(--dsw-alias-state-warn-label)}',
-      '.mmb-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 10px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:18px;cursor:pointer}',
-      '.mmb-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
-      '.mmb-btn:disabled{opacity:.4;cursor:default}',
-      '.mmb-btn:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
-      '.mmb-btnPrimary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:transparent}',
-      '.mmb-btnPrimary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}',
-      '.mmb-btnGhost{border-color:transparent;color:var(--dsw-alias-label-secondary);padding:0 6px}',
-      '.mmb-btnGhost:hover:not(:disabled){color:var(--dsw-alias-label-primary);background:transparent}',
-    ].join('')
+    function findBridgeInputFields() {
+      if (typeof document === 'undefined') return []
+      let fieldsets = []
+      try { fieldsets = Array.from(document.querySelectorAll('fieldset[class*="modelInputTypes"]')) } catch { fieldsets = [] }
+      if (fieldsets.length > 0) return fieldsets
+      try {
+        const legendTexts = new Set(['输入类型', 'Input types', '入力タイプ', 'Tipos de entrada', "Types d'entrée", 'Eingabetypen', 'Tipos de entrada'])
+        for (const fs of Array.from(document.querySelectorAll('fieldset'))) {
+          let legend = null
+          try { legend = fs.querySelector ? fs.querySelector('legend') : null } catch {}
+          const text = legend && legend.textContent ? String(legend.textContent).trim() : ''
+          if (legendTexts.has(text)) fieldsets.push(fs)
+        }
+      } catch {}
+      return fieldsets
+    }
 
-    function BridgeInputTypesPanel(props) {
-      const t = typeof props.t === 'function' ? props.t : key => key
-      const store = props.store
-      const state = React.useSyncExternalStore(cb => store.subscribe(cb), () => store.getSnapshot())
-      const actions = props.actions || {}
-      const [reload, setReload] = React.useState(0)
-      const [catalog, setCatalog] = React.useState({ status: 'loading', models: [], error: '' })
-      React.useEffect(() => {
-        let alive = true
+    // Inline model-row input types: the bridge plugin appends 音频 / 视频 / PDF checkboxes
+    // inside every native "输入类型" fieldset of the DSH Models editor. It never touches the
+    // DSH kernel; the native 文本 / 图片 checkboxes keep driving DSH model declarations, while
+    // the injected checkboxes drive this plugin's modelOverrides and auto-save the bridge config.
+    function installBridgeInputTypeInjector(options) {
+      if (typeof document === 'undefined' || !document.documentElement) return () => {}
+      const store = options.store
+      const scope = options.scope
+      const actions = options.actions || {}
+      const t = typeof options.t === 'function' ? options.t : key => key
+      const rows = new Map()
+      let catalog = []
+      let catalogLoaded = false
+      let loadingCatalog = false
+      let disposed = false
+      let scheduled = false
+      let busy = false
+
+      const loadCatalog = () => {
+        if (catalogLoaded || loadingCatalog) return Promise.resolve(catalog)
+        loadingCatalog = true
         const doFetch = typeof fetch === 'function' ? fetch : (typeof globalThis !== 'undefined' && typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined)
-        if (!doFetch) { setCatalog({ status: 'error', models: [], error: 'fetch unavailable' }); return undefined }
-        setCatalog(prev => ({ status: 'loading', models: prev.models, error: '' }))
+        if (!doFetch) { loadingCatalog = false; return Promise.resolve(catalog) }
         let request
         try { request = doFetch(BRIDGE_MODELS_ENDPOINT, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } }) } catch (error) { request = Promise.reject(error) }
-        Promise.resolve(request).then(res => {
-          if (!res || res.ok === false) throw new Error('HTTP ' + String(res && res.status || 'error'))
-          return typeof res.json === 'function' ? res.json() : res
-        }).then(data => {
-          if (!alive) return
-          if (!data || data.ok === false) throw new Error(String(data && data.error || 'request failed'))
-          setCatalog({ status: 'ready', models: Array.isArray(data.models) ? data.models : [], error: '' })
-        }).catch(error => {
-          if (alive) setCatalog({ status: 'error', models: [], error: String(error && error.message || error || '') })
-        })
-        return () => { alive = false }
-      }, [reload])
-
-      const fields = state && state.fields ? state.fields : {}
-      const overridesText = fields.modelOverrides && typeof fields.modelOverrides.text === 'string' ? fields.modelOverrides.text : ''
-      const disabledModelsText = fields.disabledModels && typeof fields.disabledModels.text === 'string' ? fields.disabledModels.text : ''
-      const parsed = parseBridgeOverridesDraft(overridesText)
-      const writable = Boolean(state && state.writable)
-      const saving = Boolean(state && state.saving)
-      const dirty = Boolean(state && (state.dirty || state.failed))
-      const models = Array.isArray(catalog.models) ? catalog.models : []
-      const grouped = groupBridgeModels(models)
-      const groups = []
-      for (const group of grouped) {
-        const rows = []
-        for (const model of group.models) {
-          const declared = new Set(Array.isArray(model.declared) ? model.declared : [])
-          const overrideKinds = bridgeOverrideKindsFor(parsed.entries, model.provider, model.id)
-          const excluded = bridgeModelDisabled(disabledModelsText, model.provider, model.id)
-          const modelKey = model.provider + '/' + model.id
-          const options = BRIDGE_INPUT_KINDS.map(kind => {
-            const media = BRIDGE_MEDIA_INPUT_KINDS.includes(kind)
-            const nativeDeclared = declared.has(kind)
-            const checked = nativeDeclared || (media && overrideKinds.has(kind))
-            const disabled = !writable || excluded || !media || nativeDeclared || !parsed.valid || catalog.status !== 'ready'
-            return h('span', {
-              key: kind, className: 'mmb-opt' + (nativeDeclared ? ' mmb-optNative' : ''),
-              title: nativeDeclared ? t('bridgeInputNativeLocked') : undefined,
-              'data-bridge-input-opt': modelKey + ':' + kind,
-            }, h(Checkbox, {
-              label: t(BRIDGE_INPUT_LABEL_KEYS[kind]), checked, disabled,
-              onChange: next => {
-                if (disabled) return
-                const value = modelOverridesWithToggle(overridesText, models, model.provider, model.id, kind, Boolean(next))
-                if (value !== null && typeof actions.edit === 'function') actions.edit('modelOverrides', value)
-              },
-            }))
-          })
-          rows.push(h('div', { key: modelKey, className: 'mmb-row', 'data-bridge-model-row': modelKey },
-            h('div', { className: 'mmb-model' },
-              h('span', { className: 'mmb-modelName' }, model.name && model.name !== model.id ? model.name : model.id),
-              model.name && model.name !== model.id ? h('span', { className: 'mmb-modelId' }, model.id) : null,
-              excluded ? h('span', { className: 'mmb-badge' }, t('bridgeInputDisabled')) : null),
-            h('div', { className: 'mmb-opts' }, options)))
-        }
-        groups.push(h('div', { key: group.provider, className: 'mmb-group', 'data-bridge-provider': group.provider },
-          h('div', { className: 'mmb-provider' }, group.providerName), rows))
+        return Promise.resolve(request)
+          .then(res => { if (!res || res.ok === false) throw new Error('HTTP ' + String(res && res.status || 'error')); return typeof res.json === 'function' ? res.json() : res })
+          .then(data => { if (data && Array.isArray(data.models)) catalog = data.models; catalogLoaded = true; loadingCatalog = false; return catalog })
+          .catch(() => { loadingCatalog = false; return catalog })
       }
 
-      const save = () => { try { const pending = typeof actions.save === 'function' ? actions.save() : undefined; if (pending && typeof pending.catch === 'function') pending.catch(() => {}) } catch {} }
-      const discard = () => { try { if (typeof actions.discard === 'function') actions.discard() } catch {} }
-      return h('div', { className: 'mmb-wrap', 'data-bridge-input-types': '1' },
-        h('style', null, BRIDGE_INPUT_CSS),
-        h('div', { className: 'mmb-head' },
-          h('div', null,
-            h('h3', { className: 'mmb-title' }, t('bridgeInputTitle')),
-            h('p', { className: 'mmb-hint' }, t('bridgeInputHint'))),
-          h('button', { type: 'button', className: 'mmb-btn mmb-btnGhost', 'data-bridge-input-refresh': '1', disabled: catalog.status === 'loading', onClick: () => setReload(n => n + 1) }, t('bridgeInputRefresh'))),
-        catalog.status === 'loading' && models.length === 0 ? h('p', { className: 'mmb-state', 'data-bridge-input-loading': '1' }, t('bridgeInputLoading')) : null,
-        catalog.status === 'error' ? h('div', { className: 'mmb-state mmb-error', role: 'alert', 'data-bridge-input-error': '1' },
-          h('span', null, t('bridgeInputLoadFailed') + (catalog.error ? ' (' + catalog.error + ')' : '') + ' '),
-          h('button', { type: 'button', className: 'mmb-btn mmb-btnGhost', onClick: () => setReload(n => n + 1) }, t('bridgeInputRetry'))) : null,
-        catalog.status === 'ready' && !parsed.valid ? h('p', { className: 'mmb-state mmb-error', role: 'alert', 'data-bridge-input-invalid': '1' }, t('bridgeInputInvalid')) : null,
-        catalog.status === 'ready' && models.length === 0 ? h('p', { className: 'mmb-state', 'data-bridge-input-empty': '1' }, t('bridgeInputEmpty')) : null,
-        models.length > 0 ? h('div', { className: 'mmb-card' }, h('div', { className: 'mmb-scroll' }, groups)) : null,
-        dirty || saving || (state && state.failed) ? h('div', { className: 'mmb-actions', 'data-bridge-input-actions': '1' },
-          dirty ? h('span', { className: 'mmb-dirty' }, t('bridgeInputUnsaved')) : null,
-          h('button', { type: 'button', className: 'mmb-btn', 'data-bridge-input-discard': '1', disabled: saving, onClick: discard }, t('bridgeInputDiscard')),
-          h('button', { type: 'button', className: 'mmb-btn mmb-btnPrimary', 'data-bridge-input-save': '1', disabled: saving, onClick: save }, saving ? t('saving') : t('save'))) : null,
-      )
+      const stateSnapshot = () => { try { return store.getSnapshot() || {} } catch { return {} } }
+      const namespaceView = () => { try { const view = typeof options.namespaceView === 'function' ? options.namespaceView() : null; return view && typeof view === 'object' ? view : null } catch { return null } }
+
+      // Prefer the form draft (including staged edits); fall back to the accepted namespace
+      // value when the form store has not been seeded yet.
+      const listText = (value, separator) => {
+        if (Array.isArray(value)) return value.filter(item => typeof item === 'string').join(separator)
+        if (typeof value === 'string') return value
+        return ''
+      }
+
+      // Read the namespace's raw Host view. The plugin config schema is not always decodable by
+      // the client SettingsFormModel (its snapshot can stay `loading`), but the raw section and
+      // its revision are still served by the config mirror and are what we mutate below.
+      const readOverridesText = state => {
+        const view = namespaceView()
+        if (view) {
+          const value = view.value && typeof view.value === 'object' ? view.value : null
+          const user = view.user && typeof view.user === 'object' ? view.user : null
+          if (value && value.modelOverrides !== undefined) return listText(value.modelOverrides, '\n')
+          if (user && user.modelOverrides !== undefined) return listText(user.modelOverrides, '\n')
+        }
+        const field = state && state.fields ? state.fields.modelOverrides : undefined
+        let text = field && typeof field.text === 'string' ? field.text : ''
+        if (state && state.dirty === true) return text
+        if (text.trim() === '' && scope && typeof scope.getSnapshot === 'function') {
+          try {
+            const snapshot = scope.getSnapshot()
+            for (const candidate of [snapshot && snapshot.value, snapshot && snapshot.user, snapshot && snapshot.base]) {
+              if (candidate && candidate.modelOverrides !== undefined) return listText(candidate.modelOverrides, '\n')
+            }
+          } catch {}
+        }
+        return text
+      }
+
+      const readDisabledText = state => {
+        const view = namespaceView()
+        if (view) {
+          const value = view.value && typeof view.value === 'object' ? view.value : null
+          const user = view.user && typeof view.user === 'object' ? view.user : null
+          if (value && value.disabledModels !== undefined) return listText(value.disabledModels, ', ')
+          if (user && user.disabledModels !== undefined) return listText(user.disabledModels, ', ')
+        }
+        const field = state && state.fields ? state.fields.disabledModels : undefined
+        let text = field && typeof field.text === 'string' ? field.text : ''
+        if (state && state.dirty === true) return text
+        if (text.trim() === '' && scope && typeof scope.getSnapshot === 'function') {
+          try {
+            const snapshot = scope.getSnapshot()
+            for (const candidate of [snapshot && snapshot.value, snapshot && snapshot.user, snapshot && snapshot.base]) {
+              if (candidate && candidate.disabledModels !== undefined) return listText(candidate.disabledModels, ', ')
+            }
+          } catch {}
+        }
+        return text
+      }
+
+      const toggle = async (rowState, kind, nextChecked) => {
+        if (busy || disposed) return
+        const ctx = rowState.context
+        if (!ctx || !ctx.provider || !ctx.modelId) { scheduleSync(); return }
+        busy = true
+        try {
+          if (!catalogLoaded) await loadCatalog()
+          const state = stateSnapshot()
+          if (state.writable === false) return
+          const overridesText = readOverridesText(state)
+          const parsed = parseBridgeOverridesDraft(overridesText)
+          if (!parsed.valid) return
+          const models = catalog.length > 0 ? catalog : [{ provider: ctx.provider, id: ctx.modelId }]
+          const next = modelOverridesWithToggle(overridesText, models, ctx.provider, ctx.modelId, kind, nextChecked)
+          if (next === null) return
+          const lines = next.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+          const view = namespaceView()
+          const snapshot = scope && typeof scope.getSnapshot === 'function' ? scope.getSnapshot() : null
+          const revision = view && typeof view.revision === 'number' ? view.revision : (snapshot ? snapshot.revision : undefined)
+          if (scope && typeof scope.mutate === 'function' && revision !== undefined) {
+            const op = lines.length === 0 ? { op: 'unset', path: ['modelOverrides'] } : { op: 'set', path: ['modelOverrides'], value: lines }
+            const accepted = await scope.mutate([op], revision)
+            if (!accepted) { try { console.warn('dsh-multimodal-support: modelOverrides write was refused') } catch {} }
+          } else {
+            if (typeof actions.edit === 'function') actions.edit('modelOverrides', next)
+            await Promise.resolve()
+            if (typeof actions.save === 'function') actions.save()
+          }
+        } catch (error) {
+          try { console.warn('dsh-multimodal-support: inline input-type toggle failed', error) } catch {}
+        } finally {
+          busy = false
+          setTimeout(() => { scheduleSync() }, 300)
+        }
+      }
+
+      const buildInput = (template, kind, labelText) => {
+        let label = template && typeof template.cloneNode === 'function' ? template.cloneNode(true) : null
+        let input = label && typeof label.querySelector === 'function' ? label.querySelector('input[type="checkbox"]') : null
+        if (!label || !input) {
+          label = document.createElement('label')
+          label.className = 'mmb-inline-checkbox'
+          input = document.createElement('input')
+          input.type = 'checkbox'
+          label.appendChild(input)
+          const span = document.createElement('span')
+          span.textContent = labelText
+          label.appendChild(span)
+        }
+        label.setAttribute('data-mm-bridge-input', kind)
+        input.setAttribute('data-mm-bridge-input', kind)
+        try { input.removeAttribute('data-modal-autofocus') } catch {}
+        try {
+          const host = label === null ? null : Array.from(label.children || []).find(el => el && el.tagName === 'SPAN' && !(el.querySelector && el.querySelector('input')))
+          if (host) host.textContent = labelText
+        } catch {}
+        return { label, input }
+      }
+
+      function sync() {
+        if (disposed) return
+        const state = stateSnapshot()
+        const writable = state.writable !== false && (namespaceView() !== null || state.available !== false)
+        const overridesText = readOverridesText(state)
+        const disabledText = readDisabledText(state)
+        const parsed = parseBridgeOverridesDraft(overridesText)
+        const fieldsets = findBridgeInputFields()
+        const alive = new Set(fieldsets)
+        for (const fs of Array.from(rows.keys())) if (!alive.has(fs)) rows.delete(fs)
+        for (const fieldset of fieldsets) {
+          const context = readBridgeInputRowContext(fieldset)
+          if (!context) continue
+          const choices = (fieldset.children ? Array.from(fieldset.children) : []).find(el => el && el.tagName === 'DIV') || fieldset
+          let rowState = rows.get(fieldset)
+          if (!rowState) { rowState = { context, choices, inputs: new Map(), template: null }; rows.set(fieldset, rowState) }
+          if (rowState.choices !== choices) { rowState.choices = choices; rowState.template = null; rowState.inputs.clear() }
+          rowState.context = context
+          if (!rowState.template) {
+            const native = Array.from(choices.children || []).filter(el => el && el.tagName === 'LABEL' && !el.hasAttribute('data-mm-bridge-input'))
+            rowState.template = native[0] || null
+          }
+          for (const kind of BRIDGE_MEDIA_INPUT_KINDS) {
+            let item = rowState.inputs.get(kind)
+            const labelText = t(BRIDGE_INPUT_LABEL_KEYS[kind])
+            if (!item) {
+              const built = buildInput(rowState.template, kind, labelText)
+              item = { label: built.label, input: built.input, labelText }
+              rowState.inputs.set(kind, item)
+              try { item.input.addEventListener('change', () => { void toggle(rowState, kind, Boolean(item.input.checked)) }) } catch {}
+            }
+            if (!item.label.parentNode || item.label.parentNode !== choices) {
+              try { choices.appendChild(item.label) } catch {}
+            }
+            if (item.labelText !== labelText) {
+              let host = null
+              try { host = Array.from(item.label.children || []).find(el => el && el.tagName === 'SPAN' && !(el.querySelector && el.querySelector('input'))) } catch {}
+              if (host) host.textContent = labelText
+              item.labelText = labelText
+            }
+            const declared = context.declared.has(kind)
+            const overrideHit = bridgeOverrideKindsFor(parsed.entries, context.provider, context.modelId).has(kind)
+            const checked = declared || overrideHit
+            const excluded = bridgeModelDisabled(disabledText, context.provider, context.modelId)
+            const disabled = !writable || busy || excluded || declared || !parsed.valid
+            const title = declared ? t('bridgeInputNativeLocked') : excluded ? t('bridgeInputDisabled') : !parsed.valid ? t('bridgeInputInvalid') : ''
+            if (item.input.checked !== checked) { try { item.input.checked = checked } catch {} }
+            if (item.input.disabled !== disabled) { try { item.input.disabled = disabled } catch {} }
+            if (title) { try { item.input.title = title } catch {} } else { try { item.input.removeAttribute('title') } catch {} }
+            try { item.label.title = title } catch {}
+          }
+        }
+      }
+
+      function scheduleSync() {
+        if (scheduled || disposed) return
+        scheduled = true
+        const run = () => { scheduled = false; if (!disposed) { try { sync() } catch (error) { try { console.warn('dsh-multimodal-support: inline input-type sync failed', error) } catch {} } } }
+        if (typeof queueMicrotask === 'function') queueMicrotask(run)
+        else Promise.resolve().then(run)
+      }
+
+      let unsubscribe = null
+      try { unsubscribe = typeof store.subscribe === 'function' ? store.subscribe(scheduleSync) : null } catch {}
+      let scopeUnsubscribe = null
+      try { scopeUnsubscribe = scope && typeof scope.subscribe === 'function' ? scope.subscribe(scheduleSync) : null } catch {}
+      let observer = null
+      if (typeof MutationObserver === 'function') {
+        observer = new MutationObserver(scheduleSync)
+        try { observer.observe(document.documentElement, { childList: true, subtree: true }) } catch {}
+      }
+      scheduleSync()
+      return () => {
+        disposed = true
+        try { unsubscribe?.() } catch {}
+        try { scopeUnsubscribe?.() } catch {}
+        try { observer?.disconnect() } catch {}
+        for (const rowState of rows.values()) for (const item of rowState.inputs.values()) { try { item.label.remove() } catch {} }
+        rows.clear()
+      }
     }
 
     function NavIcon({ size = 16, active = false }) {
@@ -5787,8 +5923,8 @@ usageTitle: 'Usage & cost', usageToday: 'Today', usageMonth: 'This month', usage
       mediaFileUrl,
       bridgeInternals: {
         BRIDGE_MODELS_ENDPOINT, BRIDGE_INPUT_KINDS, BRIDGE_MEDIA_INPUT_KINDS,
-        parseBridgeOverridesDraft, bridgeOverrideKindsFor, modelOverridesWithToggle, bridgeModelDisabled, groupBridgeModels,
-        BridgeInputTypesPanel,
+        parseBridgeOverridesDraft, bridgeOverrideKindsFor, modelOverridesWithToggle, bridgeModelDisabled,
+        readBridgeInputRowContext, findBridgeInputFields, installBridgeInputTypeInjector,
       },
       mediaInternals: {
         parseMediaEnvelope, createBoundedCache, startVideoThumbJob, startVideoGridJob,
@@ -5821,11 +5957,25 @@ usageTitle: 'Usage & cost', usageToday: 'Today', usageMonth: 'This month', usage
         }, ComposerMediaAttachments)), 'dsh-multimodal-support: composer media attachments')
 
 
-        const mmModel = createCardModel(ctx.configForms.get('dsh-multimodal'), BRIDGE_SPECS)
+        const mmScope = ctx.configForms.get('dsh-multimodal')
+        const mmModel = createCardModel(mmScope, BRIDGE_SPECS)
         const sesModel = createCardModel(ctx.configForms.get('dsh-opencode-session-header'), SESSION_SPECS)
         ctx.effect(() => () => { mmModel.dispose(); sesModel.dispose() }, 'dsh-multimodal-support: settings form models')
         const mmT = ctx.locale.bind(MM_NS)
         const sesT = ctx.locale.bind(SES_NS)
+        // Inline input-type checkboxes inside every native Models-editor row (文本/图片 旁边).
+        ctx.effect(() => installBridgeInputTypeInjector({
+          store: mmModel.store, scope: mmScope, actions: mmModel.actions, t: mmT,
+          namespaceView: () => {
+            try {
+              const mirror = ctx.configForms.describe()
+              const snapshot = mirror && typeof mirror.getSnapshot === 'function' ? mirror.getSnapshot() : null
+              const view = snapshot && snapshot.view
+              const rows = view && Array.isArray(view.namespaces) ? view.namespaces : []
+              return rows.find(row => row && row.ns === 'dsh-multimodal') || null
+            } catch { return null }
+          },
+        }), 'dsh-multimodal-support: inline model input types')
 
         function BridgeRowCard(props) {
           const state = props.useFormStore(s => s)
@@ -5968,13 +6118,6 @@ usageTitle: 'Usage & cost', usageToday: 'Today', usageMonth: 'This month', usage
           inject: () => ({ store: genStore, openSettings: openSettingsNav }),
         }, GenerationModelsFooterLink)), 'dsh-multimodal-support: models footer generation link')
 
-        // Plugin-owned "input types (multimodal bridge)" checkboxes at the bottom of the native
-        // Models page. Same official footer slot, rendered by plugin client code — DSH core is untouched.
-        // Lower order renders it above the generation settings link.
-        ctx.effect(() => ctx.slots.inject('settings.models.footer', () => ctx.slots.register({
-          name: 'settings.models.footer', id: 'dsh-multimodal-input-types', order: 10, locale: MM_NS,
-          inject: () => ({ store: mmModel.store, actions: mmModel.actions }),
-        }, BridgeInputTypesPanel)), 'dsh-multimodal-support: models footer input types')
 
         // D: turnTail generation previews — same id/priority shadowing for mo's old entry.
         ctx.effect(() => ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({

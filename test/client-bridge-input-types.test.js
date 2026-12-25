@@ -3,109 +3,149 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import vm from 'node:vm'
 
-function walkAll(node, visit) {
-  if (node === null || node === undefined || typeof node !== 'object') return
-  if (Array.isArray(node)) { for (const n of node) walkAll(n, visit); return }
-  visit(node)
-  for (const c of node.children || []) walkAll(c, visit)
-}
-function findAll(tree, pred) { const out = []; walkAll(tree, n => { if (pred(n)) out.push(n) }); return out }
-function findOne(tree, pred) { return findAll(tree, pred)[0] }
-function textOf(node) {
-  if (node === null || node === undefined) return ''
-  if (typeof node === 'string' || typeof node === 'number') return String(node)
-  if (Array.isArray(node)) return node.map(textOf).join('')
-  return (node.children || []).map(textOf).join('')
+class FakeElement {
+  constructor(tag) {
+    this.tagName = String(tag).toUpperCase()
+    this.children = []
+    this.parentNode = null
+    this.attributes = {}
+    this.className = ''
+    this.type = ''
+    this.checked = false
+    this.disabled = false
+    this.title = ''
+    this.listeners = {}
+    this._text = ''
+  }
+  set textContent(value) { this._text = String(value); this.children = [] }
+  get textContent() { return this._text || this.children.map(child => child.textContent).join('') }
+  appendChild(child) {
+    if (child.parentNode) child.parentNode.removeChild(child)
+    child.parentNode = this
+    this.children.push(child)
+    return child
+  }
+  removeChild(child) {
+    this.children = this.children.filter(item => item !== child)
+    child.parentNode = null
+  }
+  remove() { if (this.parentNode) this.parentNode.removeChild(this) }
+  setAttribute(name, value) {
+    this.attributes[name] = String(value)
+    if (name === 'class') this.className = String(value)
+  }
+  getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null }
+  hasAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) }
+  removeAttribute(name) { delete this.attributes[name] }
+  addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener) }
+  emit(type) { for (const listener of this.listeners[type] || []) listener({ target: this }) }
+  cloneNode(deep) {
+    const copy = new FakeElement(this.tagName)
+    copy.className = this.className
+    copy.type = this.type
+    copy.checked = this.checked
+    copy.disabled = this.disabled
+    copy.attributes = { ...this.attributes }
+    copy._text = this._text
+    if (deep) for (const child of this.children) copy.appendChild(child.cloneNode(true))
+    return copy
+  }
+  querySelector(selector) {
+    if (selector === 'input[type="checkbox"]') return this._find(el => el.tagName === 'INPUT' && el.type === 'checkbox')
+    if (selector === 'input') return this._find(el => el.tagName === 'INPUT')
+    if (selector === 'legend') return this._find(el => el.tagName === 'LEGEND')
+    return null
+  }
+  _find(predicate) {
+    for (const child of this.children) {
+      if (predicate(child)) return child
+      const found = child._find?.(predicate)
+      if (found) return found
+    }
+    return null
+  }
 }
 
-function createMiniReact() {
-  const instances = new Map()
-  let current = null, cursor = 0, pending = []
-  const ReactStub = {
-    Fragment: 'Fragment',
-    createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false && c !== true) }),
-    useState(init) {
-      const inst = current, k = cursor++
-      if (!(k in inst.h)) inst.h[k] = { v: typeof init === 'function' ? init() : init }
-      return [inst.h[k].v, next => { const slot = inst.h[k]; const nv = typeof next === 'function' ? next(slot.v) : next; if (!Object.is(nv, slot.v)) slot.v = nv }]
-    },
-    useRef(init) { const inst = current, k = cursor++; if (!(k in inst.h)) inst.h[k] = { v: { current: init } }; return inst.h[k].v },
-    useEffect(fn, deps) { queueEffect(fn, deps) },
-    useLayoutEffect(fn, deps) { queueEffect(fn, deps) },
-    useSyncExternalStore(_sub, get) { return get() },
+function nativeCheckbox(labelText, checked, disabled) {
+  const label = new FakeElement('label')
+  label.className = 'xfoxfW_checkbox'
+  const control = new FakeElement('span')
+  control.className = 'xfoxfW_control'
+  const input = new FakeElement('input')
+  input.type = 'checkbox'
+  input.checked = checked
+  input.disabled = disabled
+  control.appendChild(input)
+  const mark = new FakeElement('span')
+  mark.className = 'xfoxfW_mark'
+  control.appendChild(mark)
+  label.appendChild(control)
+  const text = new FakeElement('span')
+  text.textContent = labelText
+  label.appendChild(text)
+  return { label, input, text }
+}
+
+function makeFieldsets({ model = { id: 'mimo-v2.6-flash', name: 'MiMo V2.6 Flash', input: ['text', 'image'] }, provider = 'xiaomi', field = 'input', fallback = ['text', 'image'] } = {}) {
+  const fieldset = new FakeElement('fieldset')
+  fieldset.className = 'jrmgQW_modelInputTypes'
+  fieldset.setAttribute('class', 'jrmgQW_modelInputTypes')
+  const legend = new FakeElement('legend')
+  legend.textContent = '输入类型'
+  fieldset.appendChild(legend)
+  const choices = new FakeElement('div')
+  choices.className = 'jrmgQW_modelInputChoices'
+  const text = nativeCheckbox('文本', true, true)
+  const image = nativeCheckbox('图片', true, false)
+  choices.appendChild(text.label)
+  choices.appendChild(image.label)
+  fieldset.appendChild(choices)
+  const modelInputTypesFiber = {
+    memoizedProps: { model, field, fallback, position: 1, onChange() {}, t: key => key },
+    return: { memoizedProps: { rowKey: 1, model, position: 1 }, return: provider ? { memoizedProps: { provider }, return: null } : null },
   }
-  function queueEffect(fn, deps) {
-    const inst = current, k = cursor++
-    const prev = inst.d[k]
-    const changed = !prev || !deps || !prev.deps || deps.length !== prev.deps.length || deps.some((d, i) => !Object.is(d, prev.deps[i]))
-    inst.d[k] = { deps }
-    if (changed) { const job = () => { if (typeof inst.c[k] === 'function') { try { inst.c[k]() } catch {} }; const clean = fn(); inst.c[k] = typeof clean === 'function' ? clean : undefined }; pending.push(job) }
-  }
-  function mount(Component, initialProps) {
-    let rootProps = initialProps
-    function renderNode(node, path) {
-      if (node === null || node === undefined || typeof node !== 'object') return node
-      if (Array.isArray(node)) return node.map((n, i) => renderNode(n, path + '/' + i))
-      if (typeof node.type === 'function') {
-        const key = path + ':' + (node.type.name || 'fn')
-        let inst = instances.get(key)
-        if (!inst) { inst = { h: [], d: [], c: [] }; instances.set(key, inst) }
-        const prevInst = current, prevCur = cursor
-        current = inst; cursor = 0
-        let out
-        try { out = node.type(node.props || {}) } finally { current = prevInst; cursor = prevCur }
-        return renderNode(out, key + '/r')
-      }
-      return { type: node.type, props: node.props || {}, children: (node.children || []).map((c, i) => renderNode(c, path + '/' + i)) }
-    }
-    function renderOnce() {
-      let inst = instances.get('root')
-      if (!inst) { inst = { h: [], d: [], c: [] }; instances.set('root', inst) }
-      const prevInst = current, prevCur = cursor
-      current = inst; cursor = 0
-      let out
-      try { out = Component(rootProps) } finally { current = prevInst; cursor = prevCur }
-      const tree = renderNode(out, 'root/r')
-      const jobs = pending.splice(0)
-      for (const j of jobs) j()
-      return tree
-    }
-    let lastTree = renderOnce()
-    return {
-      tree: () => lastTree,
-      update(nextProps) { rootProps = nextProps; lastTree = renderOnce(); return lastTree },
-      async flush(rounds = 8) {
-        lastTree = renderOnce()
-        for (let i = 0; i < rounds; i++) { await new Promise(r => setTimeout(r, 4)); lastTree = renderOnce() }
-        return lastTree
-      },
-    }
-  }
-  return { ReactStub, mount }
+  fieldset['__reactFiber$test'] = { memoizedProps: { className: fieldset.className }, return: modelInputTypesFiber }
+  return { fieldset, choices, text, image }
 }
 
 async function setup(opts = {}) {
   const code = await readFile(new URL('../client.js', import.meta.url), 'utf8')
   let loadedModule
   const calls = []
-  const modelsPayload = opts.modelsPayload || [
-    { provider: 'minimax', providerName: 'MiniMax', id: 'MiniMax-M4', name: 'MiniMax M4', declared: ['text', 'image', 'video'] },
-    { provider: 'opencode-go', providerName: 'OpenCode Go', id: 'mimo-v2.6-flash', name: 'MiMo V2.6 Flash', declared: ['text', 'image'] },
-    { provider: 'xiaomi', providerName: 'Xiaomi', id: 'mimo-v2.6-flash', name: 'MiMo V2.6 Flash', declared: ['text', 'image'] },
+  const catalog = opts.catalog || [
+    { provider: 'opencode-go', id: 'mimo-v2.6-flash', name: 'MiMo V2.6 Flash', declared: ['text', 'image'] },
+    { provider: 'xiaomi', id: 'mimo-v2.6-flash', name: 'MiMo V2.6 Flash', declared: ['text', 'image'] },
   ]
   const fetchImpl = async (url, init = {}) => {
-    const method = String(init.method || 'GET').toUpperCase()
-    calls.push({ url: String(url), method })
-    if (String(url).includes('/bridge/models')) {
-      if (opts.fetchError) throw new Error(opts.fetchError)
-      return { ok: true, status: 200, json: async () => ({ ok: true, models: modelsPayload, unavailable: false }) }
-    }
-    if (String(url).includes('/api/dsh-multimodal-support/config')) return { ok: true, status: 200, json: async () => ({ ok: true, config: {} }) }
-    const payload = opts.responses && opts.responses[String(url)]
-    if (payload) return { ok: payload.ok !== false, status: payload.status || 200, json: async () => payload }
+    calls.push({ url: String(url), method: String(init.method || 'GET').toUpperCase() })
+    if (String(url).includes('/bridge/models')) return { ok: true, status: 200, json: async () => ({ ok: true, models: catalog, unavailable: false }) }
     throw new Error('unexpected fetch ' + url)
   }
-  const mini = createMiniReact()
+  const fieldsetInfo = makeFieldsets({ model: opts.model, provider: opts.provider, field: opts.field, fallback: opts.fallback })
+  const documentStub = {
+    documentElement: new FakeElement('html'),
+    querySelectorAll(selector) {
+      if (selector === 'fieldset[class*="modelInputTypes"]') return opts.noFieldsets ? [] : [fieldsetInfo.fieldset]
+      if (selector === 'fieldset') return opts.noFieldsets ? [] : [fieldsetInfo.fieldset]
+      return []
+    },
+    createElement(tag) { return new FakeElement(tag) },
+  }
+  class FakeMutationObserver {
+    constructor(cb) { this.cb = cb; this.disconnected = false }
+    observe() {}
+    disconnect() { this.disconnected = true }
+  }
+  const sandbox = {
+    window: { __ModuleLoader__: { load(def) { loadedModule = def } } },
+    fetch: fetchImpl,
+    document: documentStub,
+    MutationObserver: FakeMutationObserver,
+    localStorage: { getItem: () => null, setItem() {} },
+    setTimeout, clearTimeout, queueMicrotask,
+    console: { warn() {}, error() {}, log() {} },
+  }
+  vm.runInNewContext(code, sandbox)
   const primitiveStub = {
     SettingsFormModel: class { bind() { return { getSnapshot: () => ({}), subscribe: () => () => {} } } shell() { return {} } field() { return {} } actions() { return {} } dispose() {} },
     SettingsForm: 'SettingsForm', SettingsValueField: 'SettingsValueField', settingsTextField: field => ({ field }), Checkbox: 'Checkbox',
@@ -113,69 +153,31 @@ async function setup(opts = {}) {
     MenuSurface: 'MenuSurface', MenuGroup: 'MenuGroup', StateDot: 'StateDot', Toast: 'Toast',
     IconChevronDownOutlineRegular: 'IconChevronDownOutlineRegular', IconCheckOutlineRegular: 'IconCheckOutlineRegular',
   }
-  const sandbox = {
-    window: { __ModuleLoader__: { load(def) { loadedModule = def } } },
-    fetch: fetchImpl,
-    localStorage: { getItem: () => null, setItem() {} },
-    setTimeout, clearTimeout, queueMicrotask,
-  }
-  vm.runInNewContext(code, sandbox)
-  const mod = loadedModule.factory(id => id === 'react' ? mini.ReactStub : primitiveStub)
-  const slotsRegistered = []
-  const dicts = new Map()
-  const scope = { getSnapshot: () => ({ status: 'ready', value: { enableBridge: true, mediaPreview: true }, user: {}, writable: true, revision: 1 }), subscribe: () => () => {} }
-  const ctx = {
-    effect(fn) { fn(); return () => {} },
-    get() { return undefined },
-    locale: {
-      register(ns, langs) { for (const [l, d] of Object.entries(langs)) dicts.set(ns + ':' + l, d); return () => {} },
-      bind: ns => (key, params) => {
-        let v = dicts.get(ns + ':zh')?.[key] ?? dicts.get(ns + ':en')?.[key] ?? key
-        if (params && typeof v === 'string') v = v.replace(/\{([a-zA-Z]+)\}/g, (w, k) => params[k] !== undefined ? String(params[k]) : w)
-        return v
-      },
-    },
-    slots: { inject: (_n, fn) => fn(), register: (o, Component) => { slotsRegistered.push({ slotName: o.name, opts: o, Component }); return () => {} }, entries: () => [] },
-    configForms: { get: () => scope, whileServed: (_ns, fn) => fn() },
-  }
-  mod.apply(ctx)
-  return { mod, mini, slotsRegistered, ctx, calls, dicts, modelsPayload }
+  const mod = loadedModule.factory(id => id === 'react' ? { createElement() {}, Fragment: 'Fragment', useState: v => [v, () => {}], useEffect() {}, useSyncExternalStore: (_s, g) => g() } : primitiveStub)
+  return { mod, calls, fieldsetInfo, sandbox }
 }
 
-function makePanelProps(t, opts = {}) {
-  const state = {
-    available: true, writable: true, dirty: Boolean(opts.dirty), saving: Boolean(opts.saving), failed: false, invalid: false,
-    fields: {
-      modelOverrides: { text: opts.overrides === undefined ? 'mimo-v2.6-flash: video,audio' : opts.overrides, overridden: false, invalid: false },
-      disabledModels: { text: opts.disabledModels || '', overridden: false, invalid: false },
-    },
-  }
-  const calls = { edits: [], saves: 0, discards: 0 }
-  const store = { subscribe: () => () => {}, getSnapshot: () => state }
-  const props = {
-    t,
-    store,
-    actions: {
-      edit: (field, value) => { calls.edits.push([field, value]) },
-      save: () => { calls.saves += 1 },
-      discard: () => { calls.discards += 1 },
-    },
-  }
-  return { state, calls, props }
+function bridgeLabels(fieldsetInfo) {
+  return fieldsetInfo.choices.children.filter(el => el.tagName === 'LABEL' && el.hasAttribute('data-mm-bridge-input'))
 }
 
-test('modelOverridesWithToggle expands bare entries across providers and never changes sibling rows', async () => {
+async function settle(ms = 30) { await new Promise(resolve => setTimeout(resolve, ms)) }
+
+test('modelOverridesWithToggle handles bare-entry expansion, provider-specific rows, invalid drafts and disabled models', async () => {
   const s = await setup()
-  const { modelOverridesWithToggle, parseBridgeOverridesDraft, bridgeOverrideKindsFor, bridgeModelDisabled, groupBridgeModels } = s.mod.bridgeInternals
-  const models = s.modelsPayload
+  const { modelOverridesWithToggle, parseBridgeOverridesDraft, bridgeOverrideKindsFor, bridgeModelDisabled } = s.mod.bridgeInternals
+  const models = s.calls.length ? [] : [
+    { provider: 'opencode-go', id: 'mimo-v2.6-flash' },
+    { provider: 'xiaomi', id: 'mimo-v2.6-flash' },
+    { provider: 'minimax', id: 'MiniMax-M4' },
+  ]
   const next = modelOverridesWithToggle('mimo-v2.6-flash: video,audio', models, 'opencode-go', 'mimo-v2.6-flash', 'audio', false)
   assert.equal(next, 'opencode-go/mimo-v2.6-flash: video\nxiaomi/mimo-v2.6-flash: video,audio')
   const added = modelOverridesWithToggle(next, models, 'xiaomi', 'mimo-v2.6-flash', 'pdf', true)
   assert.equal(added, 'opencode-go/mimo-v2.6-flash: video\nxiaomi/mimo-v2.6-flash: video,audio,pdf')
   const removedLast = modelOverridesWithToggle(added, models, 'xiaomi', 'mimo-v2.6-flash', 'audio', false)
   assert.equal(removedLast, 'opencode-go/mimo-v2.6-flash: video\nxiaomi/mimo-v2.6-flash: video,pdf')
-  const untouched = modelOverridesWithToggle('glm-5.4: pdf\nminimax/MiniMax-M4: audio', models, 'minimax', 'MiniMax-M4', 'audio', false)
-  assert.equal(untouched, 'glm-5.4: pdf')
+  assert.equal(modelOverridesWithToggle('glm-5.4: pdf\nminimax/MiniMax-M4: audio', models, 'minimax', 'MiniMax-M4', 'audio', false), 'glm-5.4: pdf')
   assert.equal(modelOverridesWithToggle('bad line', models, 'minimax', 'MiniMax-M4', 'audio', true), null)
   assert.equal(modelOverridesWithToggle('', models, 'minimax', 'MiniMax-M4', 'image', true), null)
   const parsed = parseBridgeOverridesDraft('mimo: video,audio\nxiaomi/mimo: pdf')
@@ -186,75 +188,97 @@ test('modelOverridesWithToggle expands bare entries across providers and never c
   assert.equal(bridgeModelDisabled('mimo-v2.6-flash', 'opencode-go', 'mimo-v2.6-flash'), true)
   assert.equal(bridgeModelDisabled('xiaomi/mimo-v2.6-flash', 'xiaomi', 'mimo-v2.6-flash'), true)
   assert.equal(bridgeModelDisabled('minimax', 'opencode-go', 'mimo-v2.6-flash'), false)
-  assert.deepEqual([...groupBridgeModels(models).map(g => g.provider)], ['minimax', 'opencode-go', 'xiaomi'])
 })
 
-test('BridgeInputTypesPanel renders five native checkbox types per model with declared-locked and overridden states', async () => {
+test('readBridgeInputRowContext resolves model id, provider and declared types from React fibers', async () => {
+  const s = await setup({ model: { id: 'glm-5.4', input: ['text', 'image', 'video'] }, provider: 'opencode-go' })
+  const ctx = s.mod.bridgeInternals.readBridgeInputRowContext(s.fieldsetInfo.fieldset)
+  assert.equal(ctx.modelId, 'glm-5.4')
+  assert.equal(ctx.provider, 'opencode-go')
+  assert.equal(ctx.field, 'input')
+  assert.deepEqual([...ctx.declared].sort(), ['image', 'text', 'video'])
+})
+
+test('installBridgeInputTypeInjector appends 音频/视频/PDF inside the native input-type choices and reflects modelOverrides', async () => {
   const s = await setup()
-  const reg = s.slotsRegistered.find(x => x.slotName === 'settings.models.footer' && x.opts.id === 'dsh-multimodal-input-types')
-  assert.ok(reg, 'input-types footer slot registered')
-  assert.equal(reg.opts.order, 10)
-  assert.equal(reg.opts.locale, 'settings.dshMultimodalUi')
-  const t = s.ctx.locale.bind(reg.opts.locale)
-  const { calls, props } = makePanelProps(t)
-  const m = s.mini.mount(reg.Component, props)
-  const tree = await m.flush(12)
-  assert.ok(findOne(tree, n => n.props && n.props['data-bridge-input-types'] === '1'))
-  assert.ok(s.calls.some(c => c.url === '/api/dsh-multimodal-support/bridge/models' && c.method === 'GET'), 'model catalog fetched')
-  assert.equal(findAll(tree, n => n.props && n.props['data-bridge-provider']).length, 3, 'three provider groups')
-  assert.equal(findAll(tree, n => n.props && n.props['data-bridge-model-row']).length, 3, 'three model rows')
-  const rowFor = key => findOne(tree, n => n.props && n.props['data-bridge-model-row'] === key)
-  const boxesFor = key => findAll(rowFor(key), n => n.type === 'Checkbox')
-  const mimo = boxesFor('opencode-go/mimo-v2.6-flash')
-  assert.deepEqual(mimo.map(b => b.props.label), ['文本', '图片', '音频', '视频', 'PDF'])
-  assert.deepEqual(mimo.map(b => b.props.checked), [true, true, true, true, false])
-  assert.deepEqual(mimo.map(b => b.props.disabled), [true, true, false, false, false])
-  const nativeVideo = boxesFor('minimax/MiniMax-M4')
-  assert.deepEqual(nativeVideo.map(b => b.props.checked), [true, true, false, true, false])
-  assert.deepEqual(nativeVideo.map(b => b.props.disabled), [true, true, false, true, false], 'native declared video is checked and locked')
-  // toggle audio off for opencode-go only
-  const audioBtn = findOne(rowFor('opencode-go/mimo-v2.6-flash'), n => n.type === 'Checkbox' && n.props.label === '音频')
-  audioBtn.props.onChange(false)
-  assert.equal(calls.edits.length, 1)
-  assert.equal(calls.edits[0][0], 'modelOverrides')
-  assert.equal(calls.edits[0][1], 'opencode-go/mimo-v2.6-flash: video\nxiaomi/mimo-v2.6-flash: video,audio')
-  // disabled models badge and disabled checkboxes
-  const d = makePanelProps(t, { disabledModels: 'opencode-go/mimo-v2.6-flash' })
-  const m2 = s.mini.mount(reg.Component, d.props)
-  const tree2 = await m2.flush(2)
-  const row2 = findOne(tree2, n => n.props && n.props['data-bridge-model-row'] === 'opencode-go/mimo-v2.6-flash')
-  assert.ok(textOf(row2).includes('已被 disabledModels 排除'))
-  assert.ok(findAll(row2, n => n.type === 'Checkbox').every(b => b.props.disabled === true))
+  const storeState = { available: true, writable: true, dirty: false, saving: false, failed: false, fields: { modelOverrides: { text: '' }, disabledModels: { text: '' } } }
+  const scopeState = { value: { modelOverrides: ['mimo-v2.6-flash: audio,video'], disabledModels: [] } }
+  const store = { getSnapshot: () => storeState, subscribe: () => () => {} }
+  const scope = { getSnapshot: () => scopeState, subscribe: () => () => {} }
+  const edits = []; let saves = 0
+  const dispose = s.mod.bridgeInternals.installBridgeInputTypeInjector({
+    store, scope, actions: { edit: (f, v) => edits.push([f, v]), save: () => { saves += 1 } },
+    t: key => ({ bridgeInputKindAudio: '音频', bridgeInputKindVideo: '视频', bridgeInputKindPdf: 'PDF' }[key] || key),
+  })
+  await settle()
+  const labels = bridgeLabels(s.fieldsetInfo)
+  assert.deepEqual(labels.map(label => label.getAttribute('data-mm-bridge-input')), ['audio', 'video', 'pdf'])
+  assert.deepEqual(labels.map(label => label.children[label.children.length - 1].textContent), ['音频', '视频', 'PDF'])
+  const inputs = labels.map(label => label.querySelector('input[type="checkbox"]'))
+  assert.deepEqual(inputs.map(input => input.checked), [true, true, false])
+  assert.deepEqual(inputs.map(input => input.disabled), [false, false, false])
+  // native 文本/图片 remain untouched
+  assert.equal(s.fieldsetInfo.choices.children.filter(el => el.tagName === 'LABEL').length, 5)
+  // toggling audio off on xiaomi edits modelOverrides and auto-saves the bridge config
+  inputs[0].checked = false
+  inputs[0].emit('change')
+  await settle(40)
+  assert.equal(edits.length, 1)
+  assert.equal(edits[0][0], 'modelOverrides')
+  assert.equal(edits[0][1], 'opencode-go/mimo-v2.6-flash: video,audio\nxiaomi/mimo-v2.6-flash: video')
+  assert.equal(saves, 1)
+  dispose()
+  assert.equal(bridgeLabels(s.fieldsetInfo).length, 0, 'dispose removes injected labels')
 })
 
-test('BridgeInputTypesPanel shows dirty actions, save/discard handlers, and error/loading states', async () => {
-  const s = await setup({ fetchError: 'offline' })
-  const reg = s.slotsRegistered.find(x => x.slotName === 'settings.models.footer' && x.opts.id === 'dsh-multimodal-input-types')
-  const t = s.ctx.locale.bind(reg.opts.locale)
-  const { calls, props } = makePanelProps(t, { dirty: true })
-  const m = s.mini.mount(reg.Component, props)
-  const tree = await m.flush(12)
-  const err = findOne(tree, n => n.props && n.props['data-bridge-input-error'] === '1')
-  assert.ok(err, 'error state rendered')
-  assert.ok(textOf(err).includes('无法加载模型列表') && textOf(err).includes('offline'))
-  const raw = await m.flush(2)
-  const saveBtn = findOne(raw, n => n.props && n.props['data-bridge-input-save'] === '1')
-  assert.ok(saveBtn, 'dirty save button rendered')
-  assert.ok(textOf(raw).includes('有未保存的改动'))
-  saveBtn.props.onClick()
-  assert.equal(calls.saves, 1)
-  const discardBtn = findOne(raw, n => n.props && n.props['data-bridge-input-discard'] === '1')
-  discardBtn.props.onClick()
-  assert.equal(calls.discards, 1)
+test('installBridgeInputTypeInjector marks natively declared media checked+disabled and respects invalid drafts', async () => {
+  const s = await setup({ model: { id: 'glm-5.4', input: ['text', 'image', 'video'] }, provider: 'opencode-go' })
+  const storeState = { available: true, writable: true, dirty: true, fields: { modelOverrides: { text: 'glm-5.4: badkind' }, disabledModels: { text: '' } } }
+  const store = { getSnapshot: () => storeState, subscribe: () => () => {} }
+  const dispose = s.mod.bridgeInternals.installBridgeInputTypeInjector({ store, actions: {}, t: key => key })
+  await settle()
+  const labels = bridgeLabels(s.fieldsetInfo)
+  const inputs = labels.map(label => label.querySelector('input[type="checkbox"]'))
+  // invalid draft disables every injected checkbox; video stays checked because DSH declared it natively
+  assert.deepEqual(inputs.map(input => input.checked), [false, true, false])
+  assert.deepEqual(inputs.map(input => input.disabled), [true, true, true])
+  dispose()
 })
 
-test('BridgeInputTypesPanel disables checkboxes when draft modelOverrides is invalid', async () => {
+test('installBridgeInputTypeInjector reads the raw namespace view and writes via scope.mutate when the form snapshot stays loading', async () => {
   const s = await setup()
-  const reg = s.slotsRegistered.find(x => x.slotName === 'settings.models.footer' && x.opts.id === 'dsh-multimodal-input-types')
-  const t = s.ctx.locale.bind(reg.opts.locale)
-  const { props } = makePanelProps(t, { overrides: 'broken line' })
-  const m = s.mini.mount(reg.Component, props)
-  const tree = await m.flush(12)
-  assert.ok(findOne(tree, n => n.props && n.props['data-bridge-input-invalid'] === '1'))
-  assert.ok(findAll(tree, n => n.type === 'Checkbox').every(b => b.props.disabled === true))
+  const initial = ['mimo-v2.6-flash: audio,video']
+  let raw = { ns: 'dsh-multimodal', revision: 7, value: { modelOverrides: initial, disabledModels: [] }, user: { modelOverrides: initial } }
+  // Mirrors the real DSH state: SettingsFormModel decode failed, so available=false and value is undefined,
+  // while the raw Host view and its revision are still served and writable.
+  const storeState = { available: false, writable: true, dirty: false, saving: false, failed: false, fields: { modelOverrides: { text: '' }, disabledModels: { text: '' } } }
+  const scopeState = { status: 'loading', writable: true, revision: 7, value: undefined, user: { modelOverrides: initial } }
+  const mutations = []
+  const store = { getSnapshot: () => storeState, subscribe: () => () => {} }
+  const scope = {
+    getSnapshot: () => scopeState,
+    subscribe: () => () => {},
+    mutate: async (ops, revision) => {
+      mutations.push([ops, revision])
+      const list = ops[0].op === 'set' ? ops[0].value : []
+      raw = { ...raw, revision: revision + 1, value: { ...raw.value, modelOverrides: list }, user: { modelOverrides: list } }
+      return true
+    },
+  }
+  const dispose = s.mod.bridgeInternals.installBridgeInputTypeInjector({
+    store, scope, actions: {}, namespaceView: () => raw,
+    t: key => ({ bridgeInputKindAudio: '音频', bridgeInputKindVideo: '视频', bridgeInputKindPdf: 'PDF' }[key] || key),
+  })
+  await settle()
+  const labels = bridgeLabels(s.fieldsetInfo)
+  const inputs = labels.map(label => label.querySelector('input[type="checkbox"]'))
+  assert.deepEqual(inputs.map(input => input.checked), [true, true, false])
+  assert.deepEqual(inputs.map(input => input.disabled), [false, false, false])
+  inputs[0].checked = false
+  inputs[0].emit('change')
+  await settle(60)
+  assert.equal(mutations.length, 1)
+  assert.equal(mutations[0][1], 7)
+  assert.equal(JSON.stringify(mutations[0][0]), JSON.stringify([{ op: 'set', path: ['modelOverrides'], value: ['opencode-go/mimo-v2.6-flash: video,audio', 'xiaomi/mimo-v2.6-flash: video'] }]))
+  dispose()
 })

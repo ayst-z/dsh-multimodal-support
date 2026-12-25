@@ -148,15 +148,14 @@
 - 目标唯一性：`key = target.toLowerCase()` 记入 `seen` Set，重复（忽略大小写）拒绝保存，报错 `duplicate model target "<target>"`。正因如此，同一目标不能写两行不同模态——不同模态的并集由「裸模型目标 + 带 provider 目标」等不同目标命中产生。
 - `disabledModels` schema 为 `z.array(z.string()).default([]).volatile()`，判定时不区分大小写匹配 `model` 或 `provider/model`，同时阻断桥接与工具（工具抛 `Model <id> is listed in disabledModels...`）。
 
-### 3.2.1 桥接插件自带的输入类型勾选面板
+### 3.2.1 桥接插件自带的模型行内输入类型复选框
 
-为满足「输入类型界面由桥接插件提供、不改 DSH 内核」的要求，插件客户端在原生「设置 → 模型」页底部渲染自己的输入类型面板：
+为满足「输入类型界面由桥接插件提供、不改 DSH 内核」的要求，插件客户端在每个模型展开后的原生「输入类型」行内注入 音频 / 视频 / PDF 复选框（不再注册底部面板）：
 
 - **宿主路由（`host/bridge-models.js`）**：`multimodal.js` 的 `apply` 通过可选 `ctx.inject(['webServer'], ...)` 调用 `registerBridgeModelRoutes(target, { getLlm })`；路由为 `kind: "exact"`、`path: "/api/dsh-multimodal-support/bridge/models"`、`auth: "required"`，经 `registerPrivateRoute` 注册；仅接受 `GET`（其余 405），`assertLocalRequest` 用读模式校验。`collectBridgeModels(llm)` 调用 `llm.listProviders()` 后并发 `llm.listModels(providerId)`；某供应商抛错只记 `warnings` 并跳过，不使整表失败。模型行 `{ provider, providerName, id, name, declared }`，`declared` 由 `normalizeDeclaredModalities` 过滤为 `text/image/audio/video/pdf` 的唯一集合；若 `listModels` 条目无非数组 `inputModalities` 则回退 `llm.resolveModelInfo(provider, id)`。响应 `{ ok: true, models, unavailable }`，不含凭据、baseURL 或 headers。
-- **客户端注册**：`client.js` 的 `apply` 在 `settings.models.footer` 槽位追加 `id: "dsh-multimodal-input-types"`、`order: 10`、`locale: MM_NS` 的登记（现有生成入口链接 `order: 20` 仍保留在它之后注册，互不影响）；`inject: () => ({ store: mmModel.store, actions: mmModel.actions })`，组件 `BridgeInputTypesPanel` 用 `React.useSyncExternalStore` 订阅同一桥接配置表单 store。项目 `client.js` 还导出 `bridgeInternals`（`parseBridgeOverridesDraft`、`bridgeOverrideKindsFor`、`modelOverridesWithToggle`、`bridgeModelDisabled`、`groupBridgeModels`、`BridgeInputTypesPanel` 等）供单测。
-- **渲染**：每模型一行 5 个原生 `Checkbox`（来自 `@deepseek-ai/dsh-client-ui-primitives/client`，标签 文本/图片/音频/视频/PDF，7 套语言文案在 `MM_ZH/MM_EN` 的 `bridgeInputKind*` 等键）；按 `providerName` 分组并显示模型名与 id。文本/图片只读显示 `declared`；音频/视频/PDF 勾选状态 = `declared.has(kind)` ∨ `bridgeOverrideKindsFor(entries, provider, id).has(kind)`。原生声明或 `disabledModels` 命中（大小写不敏感，支持 `id` 或 `provider/id`，逗号/换行分隔）时 checkbox 禁用；后者行内显示「已被 disabledModels 排除」徽标。
-- **草稿写回**：`parseBridgeOverridesDraft` 镜像 `validModelOverrideLine`，任意行无效/目标重复时 `valid=false`，面板显示错误提示并禁用所有 checkbox。`modelOverridesWithToggle(text, models, provider, modelId, kind, checked)` 先按当前模型目录算出同一模型 id 的所有已知 provider 行的覆盖集合；切换某行时只改该行，然后把命中的裸目标条目与已知 provider 专属条目替换为规范化的 `provider/model: kinds` 列表（保留兄弟行原有覆盖；无命中的其它条目保持原样行，新增行追加在末尾），kinds 固定按 `video,audio,pdf` 顺序输出；草稿无效或非媒体类型返回 `null`。勾选调用 `actions.edit('modelOverrides', nextText)`，保存仍走原有 `SettingsFormModel` 的 PUT `/config` 流程；`state.dirty` 时显示「放弃 / 保存设置」操作条（`actions.discard/save`）。
-- **错误状态**：请求在途显示「正在加载模型列表…」；失败显示错误消息与「重试」；返回空数组显示空状态；右上角「刷新」递增本地 state 重新请求。这些路径都不影响宿主桥接与原生模型设置。
+- **行内注入**：`installBridgeInputTypeInjector` 用 `MutationObserver` 与 store/scope 订阅同步；`findBridgeInputFields` 定位原生 `fieldset[class*="modelInputTypes"]`（回退按 legend 文本），`readBridgeInputRowContext` 沿 React fiber 读取 `model.id`、`provider` 与声明模态；克隆原生 `Checkbox` 的 `<label>` 并在 `choices` 容器追加 `音频/视频/PDF`，原生 文本/图片 控件不动。`settings.models.footer` 仅保留生成入口链接（`dsh-multimodal-generation-footer`）。
+- **状态与写回**：勾选 = `declared` ∨ `bridgeOverrideKindsFor(...)`；原生声明 / `disabledModels` / 无效草稿禁用。由于客户端 `SettingsFormModel` 对该插件配置的 `decode` 可能失败而长期停在 `loading`（`value` 为 undefined），注入器通过 `ctx.configForms.describe()` 的原始命名空间视图读取 `value/user/revision`，并通过 `scope.mutate` 直接写回 `modelOverrides`（`set` / 清空时 `unset`），无需草稿操作条。`modelOverridesWithToggle` 规则：裸条目展开为各已知 provider、兄弟行保留、其它行原样、kinds 顺序 `video,audio,pdf`。
+- **测试导出**：`bridgeInternals` 导出 `parseBridgeOverridesDraft`、`bridgeOverrideKindsFor`、`modelOverridesWithToggle`、`bridgeModelDisabled`、`readBridgeInputRowContext`、`findBridgeInputFields`、`installBridgeInputTypeInjector`。
 
 ### 3.3 协议分派、内容块与标记剥离
 
@@ -700,7 +699,7 @@ await fetch("/api/dsh-multimodal-support/config", {
 ### 13.1 运行方式与实测结果
 
 - 运行命令：`npm test` 或直接 `node --test`（`package.json` 的 `scripts` 只有 `{"test": "node --test"}`）。无 `preinstall` / `install` / `postinstall` / `prepare` 脚本，无 `dependencies`，唯一 `devDependencies` 是 `@deepseek-ai/schemastery`（用于验证 `Config` schema 序列化与设置表单转换）。
-- **本次文档编写时实测（增量合并后）**：在本工作区执行完整 `node --test`，退出码 **0**，汇总 `tests 333`、`pass 333`、`fail 0`、`cancelled 0`、`skipped 0`、`todo 0`。构成：2.0.0 基线 305 项 + 技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件输入类型面板：`bridge-models.test.js` 4 项与 `client-bridge-input-types.test.js` 4 项（共 333 项）。
+- **本次文档编写时实测（增量合并后）**：在本工作区执行完整 `node --test`，退出码 **0**，汇总 `tests 334`、`pass 334`、`fail 0`、`cancelled 0`、`skipped 0`、`todo 0`。构成：2.0.0 基线 305 项 + 技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件模型行内输入类型复选框：`bridge-models.test.js` 4 项与 `client-bridge-input-types.test.js` 5 项（共 334 项）。
 - **测试隔离原则**：网络全部用注入的 stub `fetch` 或假 jobs/凭据服务 mock；文件写入一律在 `os.tmpdir()` 下用 `mkdtemp` 创建的临时目录（用 `t` 或测试结束清理）；测试里硬编码的密钥（如 `test-mimo-secret-key`、`sk-leak-canary-...`）是用于验证脱敏断言的假金丝雀字符串，不读取开发者真实 `.credentials.yaml`，也不向真实外网发请求。
 
 ### 13.2 全部 37 个测试文件清单
