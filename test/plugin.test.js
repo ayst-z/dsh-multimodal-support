@@ -9,6 +9,7 @@ import { apply as applyGenerationRow, inject as generationInject, resolveGenerat
 import { apply as applyRoot } from '../index.js'
 import { MultimodalConfig, SessionHeaderConfig } from '../config.js'
 import { MEDIA_TOOL_TAG, createLocalMediaReader, createNativeMediaFetch, transformChatBody } from '../media.js'
+import { normalizeBridgeOptions, mediaStandardsHint } from '../options.js'
 
 function tinyMp4(seconds = 5) {
   const mvhd = Buffer.alloc(28)
@@ -39,6 +40,24 @@ test('manifest has exactly three component rows (bridge, session header, media g
   assert.equal(SessionHeaderConfig({}).prefix.get(), 'ses_dsh_')
 })
 
+test('model-facing media standards hint lists file format, duration and size (50 MiB video cap example)', () => {
+  const settings = normalizeBridgeOptions({ maxVideoSizeMiB: 50 })
+  const video = mediaStandardsHint('video', settings)
+  assert.match(video, /file formats: \.mp4, \.mov, \.avi/)
+  assert.match(video, /maximum duration: 600 s/)
+  assert.match(video, /maximum size: 50 MiB per file/)
+  assert.match(video, /combined media budget per request: unlimited/)
+  const audio = mediaStandardsHint('audio', settings)
+  assert.match(audio, /file formats: \.mp3, \.wav, \.m4a, \.aac/)
+  assert.match(audio, /maximum duration: 1800 s/)
+  assert.match(audio, /maximum size: unlimited per file/)
+  const pdf = mediaStandardsHint('pdf', settings)
+  assert.match(pdf, /file formats: \.pdf/)
+  assert.match(pdf, /maximum duration: unlimited/)
+  const all = mediaStandardsHint(undefined, settings)
+  assert.ok(all.includes('Media call standard for video input') && all.includes('Media call standard for audio input') && all.includes('Media call standard for PDF input'))
+})
+
 test('size, duration, total-budget and switch settings govern inlining and tools', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'mm-settings-test-'))
   const vp = join(dir, 'short.mp4')
@@ -55,7 +74,11 @@ test('size, duration, total-budget and switch settings govern inlining and tools
   const limited = await run({ maxVideoDurationSeconds: 30 })
   assert.equal(limited.r.mediaCount, 1)
   const tooSmall = await run({ maxVideoSizeMiB: 0.000001 })
-  assert.equal(tooSmall.r.changed, false)
+  assert.equal(tooSmall.r.mediaCount, 0)
+  assert.equal(tooSmall.r.changed, true, 'size failure adds model-facing standards notice')
+  assert.ok(tooSmall.parts.some(p => p.type === 'text' && p.text.includes('Media call standard for video input')))
+  assert.ok(tooSmall.parts.some(p => p.type === 'text' && p.text.includes('maximum duration: 600 s')))
+  assert.ok(tooSmall.parts.some(p => p.type === 'text' && p.text.includes('maximum size:')))
   const budget = await run({ maxVideoDurationSeconds: 0, maxTotalMediaSizeMiB: 0.00004 })
   assert.equal(budget.r.mediaCount, 1)
   const off = await run({ enableBridge: false })

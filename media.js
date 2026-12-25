@@ -11,11 +11,13 @@ import {
   maxTotalBytes,
   durationVerdict,
   normalizeHostName,
+  mediaFailureNotice,
+  mediaStandardsHint,
 } from './options.js'
 
-export const DEFAULT_MAX_AUDIO_BYTES = 20 * 1024 * 1024
-export const DEFAULT_MAX_VIDEO_BYTES = 40 * 1024 * 1024
-export const DEFAULT_MAX_PDF_BYTES = 32 * 1024 * 1024
+export const DEFAULT_MAX_AUDIO_BYTES = Number.POSITIVE_INFINITY
+export const DEFAULT_MAX_VIDEO_BYTES = Number.POSITIVE_INFINITY
+export const DEFAULT_MAX_PDF_BYTES = Number.POSITIVE_INFINITY
 export const MEDIA_TOOL_TAG = '[dsh-multimodal-support:media-tool]'
 export const GUIDANCE_TAG = '[dsh-multimodal-support:native-input]'
 
@@ -37,6 +39,22 @@ const FORMATS = new Map([
   ['.avi', { kind: 'video', format: 'avi', mime: 'video/avi' }],
   ['.pdf', { kind: 'pdf', format: 'pdf', mime: 'application/pdf' }],
 ])
+
+// Extensions that are recognizably media but not accepted by the bridge; uploads of
+// these formats get a model-facing standards hint instead of silent metadata only.
+const UNSUPPORTED_MEDIA_EXT_KINDS = new Map([
+  ['.webm', 'video'], ['.mkv', 'video'], ['.flv', 'video'], ['.wmv', 'video'], ['.m4v', 'video'],
+  ['.mpg', 'video'], ['.mpeg', 'video'], ['.3gp', 'video'], ['.ts', 'video'], ['.mts', 'video'], ['.m2ts', 'video'],
+  ['.ogg', 'audio'], ['.oga', 'audio'], ['.opus', 'audio'], ['.flac', 'audio'], ['.aiff', 'audio'], ['.aif', 'audio'], ['.wma', 'audio'], ['.amr', 'audio'],
+])
+
+function inferredMediaKind(filePath) {
+  const info = mediaKindForPath(filePath)
+  if (info) return { kind: info.kind, supported: true }
+  if (typeof filePath !== 'string') return null
+  const kind = UNSUPPORTED_MEDIA_EXT_KINDS.get(extname(filePath).toLowerCase())
+  return kind ? { kind, supported: false } : null
+}
 
 export function bridgeProtocolForUrl(value, targetHosts) {
   try {
@@ -373,6 +391,7 @@ async function scanTextMedia(text, ctx) {
   const { model, protocol, settings, modalities, provider, readMedia, readLocal, cwd, seenPaths, fits, spend } = ctx
   const additions = []
   const notes = []
+  const notices = []
   let nextText = ''
   let cursor = 0
   let replaced = false
@@ -387,13 +406,38 @@ async function scanTextMedia(text, ctx) {
     while ((m = handleRe.exec(text)) !== null) {
       let name, filePath
       try { name = JSON.parse('"' + m[1] + '"'); filePath = JSON.parse('"' + m[4] + '"') } catch { continue }
+      const inferred = inferredMediaKind(filePath)
+      if (!inferred) continue
+      if (!inferred.supported) {
+        notices.push(mediaFailureNotice({ name, kind: inferred.kind, reason: 'file format ' + JSON.stringify(extname(filePath).toLowerCase()) + ' is not supported', settings }))
+        continue
+      }
       const media = mediaKindForPath(filePath)
-      if (!media || !modelAllowsKind(model, media.kind, settings, protocol, modalities, provider)) continue
+      const fail = reason => {
+        try { seenPaths.add(resolve(filePath)) } catch {}
+        notices.push(mediaFailureNotice({ name, kind: media.kind, reason, settings }))
+      }
+      if (!modelAllowsKind(model, media.kind, settings, protocol, modalities, provider)) {
+        // Model/protocol capability is not a file-standard failure; keep legacy silent pass-through.
+        try { seenPaths.add(resolve(filePath)) } catch {}
+        continue
+      }
       const maxBytes = maxBytesFor(media.kind, settings)
-      if (Number(m[2]) > maxBytes) continue
+      if (Number(m[2]) > maxBytes) {
+        fail('file size ' + Number(m[2]) + ' bytes (' + (Number(m[2]) / 1048576).toFixed(2) + ' MiB) exceeds the configured size limit' + (Number.isFinite(maxBytes) ? ' of ' + maxBytes + ' bytes (' + (maxBytes / 1048576).toFixed(2) + ' MiB)' : ''))
+        continue
+      }
       let data
-      try { data = await readMedia({ path: filePath, bytes: Number(m[2]), digest: m[3], media, name, maxBytes }) } catch { continue }
-      if (!durationVerdict(data, media, settings).allowed || !fits(data.byteLength)) continue
+      try { data = await readMedia({ path: filePath, bytes: Number(m[2]), digest: m[3], media, name, maxBytes }) } catch (error) {
+        fail('the stored attachment could not be read or verified' + (error && error.message ? ': ' + error.message : ''))
+        continue
+      }
+      const verdict = durationVerdict(data, media, settings)
+      if (!verdict.allowed) { fail(verdict.reason || 'media duration exceeds the configured limit'); continue }
+      if (!fits(data.byteLength)) {
+        fail('adding this file (' + data.byteLength + ' bytes, ' + (data.byteLength / 1048576).toFixed(2) + ' MiB) would exceed the combined media size budget for one request')
+        continue
+      }
       nextText += text.slice(cursor, m.index) + nativeNote(media, name)
       cursor = handleRe.lastIndex
       replaced = true
@@ -408,24 +452,52 @@ async function scanTextMedia(text, ctx) {
     const limits = { maxAudioBytes: maxBytesFor('audio', settings), maxVideoBytes: maxBytesFor('video', settings), maxPdfBytes: maxBytesFor('pdf', settings) }
     for (const candidate of extractMediaPathCandidates(residual)) {
       const absoluteCandidate = resolveUserMediaPath(candidate, cwd)
+      const kindInfo = inferredMediaKind(absoluteCandidate)
+      if (seenPaths.has(absoluteCandidate)) continue
       let local
-      try { local = await readLocal(candidate, cwd, limits) } catch { continue }
+      try { local = await readLocal(candidate, cwd, limits) } catch (error) {
+        if (kindInfo) {
+          try { seenPaths.add(absoluteCandidate) } catch {}
+          let reason = (error && error.message) || 'file could not be read'
+          if (/exceeds the size limit/i.test(reason)) {
+            const maxBytes = maxBytesFor(kindInfo.kind, settings)
+            let actual = ''
+            try { const info = await stat(absoluteCandidate); actual = ' (' + info.size + ' bytes, ' + (info.size / 1048576).toFixed(2) + ' MiB)' } catch {}
+            reason = 'file size' + actual + ' exceeds the configured size limit of ' + maxBytes + ' bytes (' + (maxBytes / 1048576).toFixed(2) + ' MiB)'
+          }
+          notices.push(mediaFailureNotice({ name: fileNameOf(absoluteCandidate), kind: kindInfo.kind, reason, settings }))
+        }
+        continue
+      }
       if (!local?.media || !local?.data) continue
       if (seenPaths.has(absoluteCandidate) || seenPaths.has(local.path)) continue
-      if (!modelAllowsKind(model, local.media.kind, settings, protocol, modalities, provider)) continue
-      if (!durationVerdict(local.data, local.media, settings).allowed || !fits(local.data.byteLength)) continue
+      const base = fileNameOf(local.path)
+      if (!modelAllowsKind(model, local.media.kind, settings, protocol, modalities, provider)) {
+        seenPaths.add(absoluteCandidate); seenPaths.add(local.path)
+        continue
+      }
+      const verdict = durationVerdict(local.data, local.media, settings)
+      if (!verdict.allowed) {
+        seenPaths.add(absoluteCandidate); seenPaths.add(local.path)
+        notices.push(mediaFailureNotice({ name: base, kind: local.media.kind, reason: verdict.reason || 'media duration exceeds the configured limit', settings }))
+        continue
+      }
+      if (!fits(local.data.byteLength)) {
+        seenPaths.add(absoluteCandidate); seenPaths.add(local.path)
+        notices.push(mediaFailureNotice({ name: base, kind: local.media.kind, reason: 'adding this file (' + local.data.byteLength + ' bytes, ' + (local.data.byteLength / 1048576).toFixed(2) + ' MiB) would exceed the combined media size budget for one request', settings }))
+        continue
+      }
       seenPaths.add(absoluteCandidate)
       seenPaths.add(local.path)
       spend(local.data.byteLength)
-      const base = fileNameOf(local.path)
       additions.push({ media: local.media, data: local.data, name: base })
       notes.push(nativeNote(local.media, base))
     }
   }
 
-  if (additions.length === 0) return { text, notes: [], additions: [] }
+  if (additions.length === 0 && notices.length === 0) return { text, notes: [], additions: [] }
   if (replaced) { nextText += text.slice(cursor); text = nextText }
-  return { text, notes, additions }
+  return { text, notes: notes.concat(notices), additions }
 }
 
 function markerFromTexts(texts) {
@@ -485,7 +557,7 @@ export async function transformChatBody(body, readMedia, options = {}) {
     for (const part of message.content) {
       if (part?.type !== 'text' || typeof part.text !== 'string') { nextContent.push(part); continue }
       const plan = await scanTextMedia(part.text, ctx)
-      if (plan.additions.length === 0) { nextContent.push(part); continue }
+      if (plan.additions.length === 0 && plan.notes.length === 0) { nextContent.push(part); continue }
       nextContent.push(plan.text === part.text ? part : { ...part, text: plan.text })
       for (const note of plan.notes) nextContent.push({ type: 'text', text: note })
       for (const a of plan.additions) nextContent.push(emitNativePart(ctx, a.media, a.data, 'chat', a.name))
@@ -573,7 +645,7 @@ export async function transformAnthropicBody(body, readMedia, options = {}) {
     if (typeof content === 'string') {
       if (settings.includeHistory || mi === lastUserIndex) {
         const plan = await scanTextMedia(content, ctx)
-        if (plan.additions.length > 0) {
+        if (plan.additions.length > 0 || plan.notes.length > 0) {
           newContent = [{ type: 'text', text: plan.text }]
           for (const note of plan.notes) newContent.push({ type: 'text', text: note })
           for (const a of plan.additions) newContent.push(emitNativePart(ctx, a.media, a.data, 'anthropic', a.name))
@@ -587,7 +659,7 @@ export async function transformAnthropicBody(body, readMedia, options = {}) {
       for (const block of content) {
         if (block?.type === 'text' && typeof block.text === 'string' && (settings.includeHistory || mi === lastUserIndex)) {
           const plan = await scanTextMedia(block.text, ctx)
-          if (plan.additions.length > 0) {
+          if (plan.additions.length > 0 || plan.notes.length > 0) {
             newContent.push(plan.text === block.text ? block : { ...block, text: plan.text })
             for (const note of plan.notes) newContent.push({ type: 'text', text: note })
             for (const a of plan.additions) newContent.push(emitNativePart(ctx, a.media, a.data, 'anthropic', a.name))
@@ -660,7 +732,7 @@ export async function transformGoogleBody(body, readMedia, options = {}) {
     for (const part of content.parts) {
       if (typeof part?.text === 'string' && (settings.includeHistory || ci === lastUserIndex)) {
         const plan = await scanTextMedia(part.text, ctx)
-        if (plan.additions.length > 0) {
+        if (plan.additions.length > 0 || plan.notes.length > 0) {
           newParts.push(plan.text === part.text ? part : { ...part, text: plan.text })
           for (const note of plan.notes) newParts.push({ text: note })
           for (const a of plan.additions) newParts.push(emitNativePart(ctx, a.media, a.data, 'google', a.name))
@@ -726,7 +798,7 @@ export async function transformResponsesBody(body, readMedia, options = {}) {
       const content = item.content
       if (typeof content === 'string') {
         const plan = await scanTextMedia(content, ctx)
-        if (plan.additions.length > 0) {
+        if (plan.additions.length > 0 || plan.notes.length > 0) {
           const newContent = [{ type: 'input_text', text: plan.text }]
           for (const note of plan.notes) newContent.push({ type: 'input_text', text: note })
           for (const a of plan.additions) newContent.push(emitNativePart(ctx, a.media, a.data, 'responses', a.name))
@@ -740,7 +812,7 @@ export async function transformResponsesBody(body, readMedia, options = {}) {
         for (const part of content) {
           if (part?.type === 'input_text' && typeof part.text === 'string') {
             const plan = await scanTextMedia(part.text, ctx)
-            if (plan.additions.length > 0) {
+            if (plan.additions.length > 0 || plan.notes.length > 0) {
               newContent.push(plan.text === part.text ? part : { ...part, text: plan.text })
               for (const note of plan.notes) newContent.push({ type: 'input_text', text: note })
               for (const a of plan.additions) newContent.push(emitNativePart(ctx, a.media, a.data, 'responses', a.name))

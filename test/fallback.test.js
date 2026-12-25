@@ -331,7 +331,7 @@ test('未被内联的纯文本请求遇 400 不触发二次发送', async () => 
   assert.deepEqual(baseFetch.calls[0].body, payload)
 })
 
-test('超过本地桥接体积上限的媒体维持现状：不内联、不触发回退', async () => {
+test('超过本地桥接体积上限的媒体：不内联、不触发回退，但给模型追加文件格式/时长/体积调用标准提示', async () => {
   const dir = await makeDir()
   const first = jsonResponse(400, errorBody('bad request'))
   const baseFetch = mockFetch([first])
@@ -340,8 +340,12 @@ test('超过本地桥接体积上限的媒体维持现状：不内联、不触�
   const response = await nativeFetch(new Request(CHAT_URL, { method: 'POST', body: JSON.stringify(payload) }))
   assert.equal(response, first)
   assert.equal(baseFetch.calls.length, 1)
-  assert.deepEqual(baseFetch.calls[0].body, payload)
-  assert.equal(baseFetch.calls[0].raw.includes('video_url'), false)
+  const raw = baseFetch.calls[0].raw
+  assert.equal(raw.includes('video_url'), false, 'oversized video is not inlined')
+  assert.ok(raw.includes('was not attached as native video input: file size'), 'explains the size failure')
+  assert.ok(raw.includes('Media call standard for video input — file formats: .mp4, .mov, .avi; maximum duration: 10 s; maximum size:'), 'states format, duration and size standards')
+  assert.ok(raw.includes('combined media budget per request:'), 'states combined budget standard')
+  assert.equal(baseFetch.calls[0].body.messages[0].content.length, 2, 'one text part plus one failure notice')
 })
 
 test('5xx 响应体含 invalid_request_error / file too large 信号时触发回退', async () => {

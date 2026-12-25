@@ -8,7 +8,7 @@ import {
   createNativeMediaFetch,
   mediaKindForPath,
 } from './media.js'
-import { normalizeBridgeOptions, maxBytesFor, durationVerdict, isMediaKindAllowed, isModelDisabled } from './options.js'
+import { normalizeBridgeOptions, maxBytesFor, durationVerdict, isMediaKindAllowed, isModelDisabled, mediaStandardsHint } from './options.js'
 import { MultimodalConfig } from './config.js'
 import { registerBridgeModelRoutes } from './host/bridge-models.js'
 import { registerBridgeVideoRoutes } from './host/bridge-video.js'
@@ -177,17 +177,17 @@ export function apply(ctx, rawConfig = {}) {
           throw new Error('Model ' + modelId + ' is listed in disabledModels, which blocks all media bridging and media tools.')
         }
         const bt = String.fromCharCode(96)
-        throw new Error('Model ' + modelId + ' does not declare ' + kind + ' input. Declare it in DSH model settings or add an entry like ' + bt + modelId + ': ' + kind + bt + ' to modelOverrides.')
+        throw new Error('Model ' + modelId + ' does not declare ' + kind + ' input. Declare it in DSH model settings or add an entry like ' + bt + modelId + ': ' + kind + bt + ' to modelOverrides. ' + mediaStandardsHint(kind, settings))
       }
     }
     const cwd = cwdFor(ctx, exec)
     const full = resolve(cwd, mediaPathArg(raw))
     const info = mediaKindForPath(full)
-    if (!info || info.kind !== kind) throw new Error('Unsupported ' + kind + ' file type. Expected ' + (kind === 'video' ? '.mp4, .mov, or .avi' : kind === 'pdf' ? '.pdf' : '.mp3, .wav, .m4a, or .aac') + '.')
+    if (!info || info.kind !== kind) throw new Error('Unsupported ' + kind + ' file type. Expected ' + (kind === 'video' ? '.mp4, .mov, or .avi' : kind === 'pdf' ? '.pdf' : '.mp3, .wav, .m4a, or .aac') + '. ' + mediaStandardsHint(kind, settings))
     let loaded
-    try { loaded = await readLocalMedia(full, cwd, { maxBytes: maxBytesFor(kind, settings) }) } catch (error) { throw new Error('Unable to read ' + kind + ': ' + (error?.message || String(error))) }
+    try { loaded = await readLocalMedia(full, cwd, { maxBytes: maxBytesFor(kind, settings) }) } catch (error) { throw new Error('Unable to read ' + kind + ': ' + (error?.message || String(error)) + '. ' + mediaStandardsHint(kind, settings)) }
     const verdict = durationVerdict(loaded.data, loaded.media, settings)
-    if (!verdict.allowed) throw new Error(verdict.reason || (kind === 'video' ? 'Video' : kind === 'pdf' ? 'PDF' : 'Audio') + ' exceeds the configured limit.')
+    if (!verdict.allowed) throw new Error((verdict.reason || (kind === 'video' ? 'Video' : kind === 'pdf' ? 'PDF' : 'Audio') + ' exceeds the configured limit.') + ' ' + mediaStandardsHint(kind, settings))
     const bytes = loaded.data.length
     const mime = loaded.media.mime || (kind === 'video' ? 'video/mp4' : kind === 'pdf' ? 'application/pdf' : 'audio/mpeg')
     const duration = typeof verdict.seconds === 'number' && Number.isFinite(verdict.seconds) ? ', ' + verdict.seconds.toFixed(1) + ' s' : ''
@@ -275,7 +275,7 @@ export function apply(ctx, rawConfig = {}) {
       const cwd = cwdFor(ctx, exec)
       const full = resolve(cwd, mediaPathArg(raw))
       const info = mediaKindForPath(full)
-      if (!info) throw new Error('Unsupported media file type. Expected .mp4, .mov, .avi, .mp3, .wav, .m4a, .aac, or .pdf.')
+      if (!info) throw new Error('Unsupported media file type. ' + mediaStandardsHint(undefined, settingsNow()))
       return runMediaTool(info.kind, args, exec)
     },
   }), 'dsh-multimodal-support: load_media')

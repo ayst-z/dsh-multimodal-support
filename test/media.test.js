@@ -114,3 +114,13 @@ function makeTinyMp4() {
   moov.writeUInt32BE(moov.length, 0); moov.write('moov', 4, 'ascii'); mvhd.copy(moov, 8)
   return moov
 }
+
+test('unsupported media format comes back to the model with the call standard instead of silently inlining', async () => {
+  const handle = '[File "clip.webm" (123 bytes, sha256:abcdef12): verbatim read-only copy saved at "C:/tmp/clip.webm". Read that path with your file tools when its contents are needed; copy it to a writable location before modifying it.]'
+  const body = { model: 'mimo-v2.6-flash', messages: [{ role: 'user', content: [{ type: 'text', text: handle }] }] }
+  assert.deepEqual(await transformChatBody(body, async () => { throw new Error('should not read unsupported format') }, { settings: { modelOverrides: ['mimo-v2.6-flash: video'] } }), { changed: true, mediaCount: 0 })
+  assert.equal(body.messages[0].content[0].text, handle, 'original file handle stays visible')
+  const notice = body.messages[0].content[1].text
+  assert.match(notice, /file format "\.webm" is not supported/)
+  assert.match(notice, /Media call standard for video input — file formats: \.mp4, \.mov, \.avi; maximum duration: 600 s; maximum size: unlimited per file/)
+})

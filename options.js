@@ -167,6 +167,32 @@ export function maxTotalBytes(settings) {
   return mib > 0 ? Math.floor(mib * 1024 * 1024) : Number.POSITIVE_INFINITY
 }
 
+/** Human-readable MiB limit label used in model-facing media standards. */
+export function mediaSizeLabel(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return 'unlimited'
+  const mib = bytes / (1024 * 1024)
+  return (Number.isInteger(mib) ? String(mib) : mib.toFixed(1)) + ' MiB'
+}
+
+/** Model-facing accepted media standards: file formats, duration and size limits. */
+export function mediaStandardsHint(kind, rawSettings) {
+  const settings = bridgeSettings(rawSettings || {})
+  const one = k => {
+    const formats = k === 'video' ? '.mp4, .mov, .avi' : k === 'audio' ? '.mp3, .wav, .m4a, .aac' : '.pdf'
+    const maxSeconds = k === 'video' ? settings.maxVideoDurationSeconds : k === 'audio' ? settings.maxAudioDurationSeconds : 0
+    const duration = maxSeconds > 0 ? maxSeconds + ' s' : 'unlimited'
+    return 'Media call standard for ' + (k === 'pdf' ? 'PDF' : k) + ' input — file formats: ' + formats + '; maximum duration: ' + duration + '; maximum size: ' + mediaSizeLabel(maxBytesFor(k, settings)) + ' per file; combined media budget per request: ' + mediaSizeLabel(maxTotalBytes(settings)) + '.'
+  }
+  if (kind === 'video' || kind === 'audio' || kind === 'pdf') return one(kind)
+  return ['video', 'audio', 'pdf'].map(one).join(' ')
+}
+
+/** Explain why one uploaded/local media file was not attached natively, then state the call standards. */
+export function mediaFailureNotice({ name, kind, reason, settings }) {
+  const label = kind === 'pdf' ? 'PDF document' : kind
+  return '[Media attachment ' + JSON.stringify(String(name || 'file')) + ' was not attached as native ' + label + ' input: ' + String(reason || 'media conversion failed') + '. ' + mediaStandardsHint(kind, settings) + ' Tell the user this file could not be passed natively and which standard failed; ask them to convert or shorten the file, or adjust the bridge limits in Settings.]'
+}
+
 export function durationVerdict(data, media, settings) {
   if (media?.kind === 'pdf') return { allowed: true }
   const limit = media?.kind === 'audio' ? settings.maxAudioDurationSeconds : settings.maxVideoDurationSeconds

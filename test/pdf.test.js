@@ -199,8 +199,11 @@ test('verified PDF attachment handles attach once and bad magic handles are igno
   const badText = 'Read this upload:\n' + badHandle
   const badBody = { model: 'gpt-6-luna', messages: [{ role: 'user', content: [{ type: 'text', text: badText }] }] }
   const badResult = await transformChatBody(badBody, readMedia, { settings })
-  assert.deepEqual(badResult, { changed: false, mediaCount: 0 })
+  assert.deepEqual(badResult, { changed: true, mediaCount: 0 }, 'bad format leaves media unattached but adds a model-visible standard hint')
   assert.equal(badBody.messages[0].content[0].text, badText)
+  const badNotice = badBody.messages[0].content[1].text
+  assert.match(badNotice, /was not attached as native PDF document input: .*not a PDF document/)
+  assert.match(badNotice, /Media call standard for PDF input — file formats: \.pdf; maximum duration: unlimited; maximum size: unlimited per file/)
 })
 
 test('PDF tool results encode natively in all four protocols and strip the marker', async () => {
@@ -400,7 +403,9 @@ test('modelOverrides and declared modalities gate transforms and the read_pdf to
   // Per-request maxPdfSizeMiB: an oversized PDF is not attached by the transform path.
   const tooSmall = pdfSettings({ maxPdfSizeMiB: 0.000001 })
   const smallBody = { model: 'gpt-6-luna', messages: [{ role: 'user', content: [{ type: 'text', text: 'paper.pdf' }] }] }
-  assert.deepEqual(await transformChatBody(smallBody, UNEXPECTED, { readLocalMedia, cwd: dir, settings: tooSmall }), { changed: false, mediaCount: 0 })
+  assert.deepEqual(await transformChatBody(smallBody, UNEXPECTED, { readLocalMedia, cwd: dir, settings: tooSmall }), { changed: true, mediaCount: 0 })
+  assert.match(smallBody.messages[0].content[1].text, /was not attached as native PDF document input: .*exceeds the configured size limit/)
+  assert.match(smallBody.messages[0].content[1].text, /Media call standard for PDF input — file formats: \.pdf; maximum duration: unlimited; maximum size:/)
   const toolEnvelope = envelopeFor(realPdfPath).full
   const smallTool = { model: 'gpt-6-luna', messages: [{ role: 'tool', tool_call_id: 'c1', content: toolEnvelope }] }
   assert.deepEqual(await transformChatBody(smallTool, UNEXPECTED, { readLocalMedia, cwd: dir, settings: tooSmall }), { changed: false, mediaCount: 0 })

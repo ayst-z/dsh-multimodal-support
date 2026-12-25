@@ -162,6 +162,7 @@
 - 默认 `maxVideoSizeMiB` / `maxTotalMediaSizeMiB` 均为 `0`（不限），只保留 `maxVideoDurationSeconds=600` 等时长限制；因此 4K 手机视频等大文件默认直接原生上传，桥接按 `[File ... sha256]` 句柄读取并内联。
 - 若用户显式设置了有限大小上限，客户端 `prepareBridgeUploadFiles` 在上传前调用宿主私有路由 `GET /api/dsh-multimodal-support/bridge/media-limits` 读取当前上限；对超过上限的视频 `POST /api/dsh-multimodal-support/bridge/compress-video`（JSON `{ path, maxBytes? }`，owner 鉴权 + `assertLocalRequest`），宿主用本机 `ffmpeg`/`ffprobe` 在 `~/.dsh/dsh-multimodal-support/tmp` 临时目录转码为 ≤ 上限的 1080p H.264/AAC MP4（按目标字节与时长计算码率，失败自动降低码率重试），返回压缩后的字节；客户端用压缩后的 `File` 走原有 `conversation.createDrafts` + `inputActions.addAttachments` 原生上传，不再回退路径提及。压缩期间输入框附件区显示「正在压缩视频…」卡片；压缩失败则仍原生上传原文件。
 - 宿主纯函数 `bridgeMediaLimits` / `targetVideoBytes` / `planVideoCompression` / `buildVideoCompressArgs` 与路由在 `test/bridge-video.test.js` 覆盖。
+- **模型可见的调用标准提示**：当上传句柄或本地路径媒体因文件格式不支持（如 `.webm`）、单文件体积超限、时长超限或单次请求总预算不足、附件读取/内容校验失败而未被内联时，`scanTextMedia` 向该用户消息追加 `[Media attachment "<name>" was not attached as native <kind> input: <reason>. Media call standard for <kind> input — file formats: ...; maximum duration: ...; maximum size: ... per file; combined media budget per request: ...]`，保留原始文件句柄并让模型据此告知用户；`read_video`/`read_audio`/`read_pdf`/`load_media` 工具失败时的错误消息也附带同样的格式/时长/体积标准。
 
 ### 3.3 协议分派、内容块与标记剥离
 
@@ -705,7 +706,7 @@ await fetch("/api/dsh-multimodal-support/config", {
 ### 13.1 运行方式与实测结果
 
 - 运行命令：`npm test` 或直接 `node --test`（`package.json` 的 `scripts` 只有 `{"test": "node --test"}`）。无 `preinstall` / `install` / `postinstall` / `prepare` 脚本，无 `dependencies`，唯一 `devDependencies` 是 `@deepseek-ai/schemastery`（用于验证 `Config` schema 序列化与设置表单转换）。
-- **本次文档编写时实测（增量合并后）**：在本工作区执行完整 `node --test`，退出码 **0**，汇总 `tests 344`、`pass 344`、`fail 0`、`cancelled 0`、`skipped 0`、`todo 0`。构成：2.0.0 基线 305 项 + 技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件模型行内输入类型复选框：`bridge-models.test.js` 4 项与 `client-bridge-input-types.test.js` 5 项 + 2026-12-25 视频压缩上传与停止信号：`bridge-video.test.js` 5 项、`client-native.test.js` 新增 3 项、`media.test.js` 新增 1 项 + 生成选择器紧凑模式 1 项（共 344 项）。
+- **本次文档编写时实测（增量合并后）**：在本工作区执行完整 `node --test`，退出码 **0**，汇总 `tests 346`、`pass 346`、`fail 0`、`cancelled 0`、`skipped 0`、`todo 0`。构成：2.0.0 基线 305 项 + 技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件模型行内输入类型复选框：`bridge-models.test.js` 4 项与 `client-bridge-input-types.test.js` 5 项 + 2026-12-25 视频压缩上传与停止信号：`bridge-video.test.js` 5 项、`client-native.test.js` 新增 3 项、`media.test.js` 新增 1 项 + 生成选择器紧凑模式 1 项（共 346 项）。
 - **测试隔离原则**：网络全部用注入的 stub `fetch` 或假 jobs/凭据服务 mock；文件写入一律在 `os.tmpdir()` 下用 `mkdtemp` 创建的临时目录（用 `t` 或测试结束清理）；测试里硬编码的密钥（如 `test-mimo-secret-key`、`sk-leak-canary-...`）是用于验证脱敏断言的假金丝雀字符串，不读取开发者真实 `.credentials.yaml`，也不向真实外网发请求。
 
 ### 13.2 全部 37 个测试文件清单
