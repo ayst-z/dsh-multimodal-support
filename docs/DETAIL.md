@@ -53,7 +53,7 @@
 | 槽位名 | `key` / `id` / 标识 | `order` / `priority` | 渲染组件与说明 |
 | --- | --- | --- | --- |
 | `conversation.input.attachments` | 组件 `ComposerMediaAttachments`（locale `conversation`） | `priority: -10` | 在官方槽位（`priority: 0`）之前接管附件区渲染图片/视频/音频/PDF 缩略图卡，支持全文件选择与拖放拦截、子代理路径提及视觉卡、主会话路径自动转卡；dispose 后官方槽位恢复 |
-| `conversation.input.right` | `id: "mo-anything-model-seat"` | `order: 10`, `priority: -10` | `GenerationSeatGroup`：输入框右侧「生成模型」选择器入口与弹出面板 |
+| `conversation.input.right` | `id: "mo-anything-model-seat"` | `order: 10`, `priority: -10` | `GenerationSeatGroup`：输入框右侧「生成模型」选择器入口与弹出面板；消费原生 `--dsh-composer-model-text-display` / `--dsh-composer-model-icon-display` 变量，输入框收窄时收缩为生成图标 |
 | `plugins.bundle.config` | 组合包配置槽位 | 默认 | 组合包详情页双标签表单（`tabBridge` =「桥接设置 (dsh-multimodal)」、`tabSession` =「OpenCode 会话头设置」），表单模型通过 `ctx.configForms.get(...)` 创建并在组件卸载时 `dispose()` |
 | `plugins.row.config` | 经 `configForms.whileServed(["dsh-multimodal"])` / `["dsh-opencode-session-header"]` 与生成行直接注册 | 默认 | 三行组件行各自的「配置」卡：桥接表单、会话头表单、生成快速设置卡 `GenerationRowCard` |
 | `tool.call.toolview` | 6 个读取工具 key（locale `TOOLVIEW_NS`） | 默认 | `MediaToolRow`：读取工具调用行与展开媒体预览 |
@@ -699,7 +699,7 @@ await fetch("/api/dsh-multimodal-support/config", {
 ### 13.1 运行方式与实测结果
 
 - 运行命令：`npm test` 或直接 `node --test`（`package.json` 的 `scripts` 只有 `{"test": "node --test"}`）。无 `preinstall` / `install` / `postinstall` / `prepare` 脚本，无 `dependencies`，唯一 `devDependencies` 是 `@deepseek-ai/schemastery`（用于验证 `Config` schema 序列化与设置表单转换）。
-- **本次文档编写时实测（增量合并后）**：在本工作区执行完整 `node --test`，退出码 **0**，汇总 `tests 334`、`pass 334`、`fail 0`、`cancelled 0`、`skipped 0`、`todo 0`。构成：2.0.0 基线 305 项 + 技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件模型行内输入类型复选框：`bridge-models.test.js` 4 项与 `client-bridge-input-types.test.js` 5 项（共 334 项）。
+- **本次文档编写时实测（增量合并后）**：在本工作区执行完整 `node --test`，退出码 **0**，汇总 `tests 335`、`pass 335`、`fail 0`、`cancelled 0`、`skipped 0`、`todo 0`。构成：2.0.0 基线 305 项 + 技能测试 3 项 + 2.1.0 生成/确认/计价/余额等 17 项（共 325）+ 2026-12-24 桥接插件模型行内输入类型复选框：`bridge-models.test.js` 4 项与 `client-bridge-input-types.test.js` 5 项 + 生成选择器紧凑模式 1 项（共 335 项）。
 - **测试隔离原则**：网络全部用注入的 stub `fetch` 或假 jobs/凭据服务 mock；文件写入一律在 `os.tmpdir()` 下用 `mkdtemp` 创建的临时目录（用 `t` 或测试结束清理）；测试里硬编码的密钥（如 `test-mimo-secret-key`、`sk-leak-canary-...`）是用于验证脱敏断言的假金丝雀字符串，不读取开发者真实 `.credentials.yaml`，也不向真实外网发请求。
 
 ### 13.2 全部 37 个测试文件清单

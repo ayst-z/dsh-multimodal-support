@@ -528,6 +528,26 @@ test('子代理选择器文件 change -> 路径提及写入草稿并渲染本地
   } finally { s.doc.querySelectorAll = origQSA }
 })
 
+test('生成模型选择器跟随输入框紧凑模式：消费原生文字/图标显示变量，收缩时只保留生成图标', async () => {
+  const s = await setup({ locale: 'zh' })
+  const entry = groupEntry(s.slotsRegistered)
+  const m = s.mini.mount(entry.Component, { t: s.ctx.locale.bind(entry.opts.locale), sessionId: 'session-1', ...entry.opts.inject('session-1') })
+  await m.flush(2)
+  const tree = m.tree()
+  const css = findAll(tree, n => n.type === 'style').map(textOf).join('\n')
+  assert.ok(css.includes('.mmgen-triggerLabel{display:var(--dsh-composer-model-text-display,block)'), 'label follows composer text display variable')
+  assert.ok(css.includes('.mmgen-triggerSummary{display:var(--dsh-composer-model-text-display,block)'), 'summary follows composer text display variable')
+  assert.ok(css.includes('.mmgen-groupIcon{display:var(--dsh-composer-model-icon-display,none)'), 'group icon follows composer icon display variable')
+  const trigger = findOne(tree, n => n.props?.['data-gen-group-toggle'] === '1')
+  const icon = findOne(trigger, n => n.props?.className === 'mmgen-groupIcon')
+  assert.ok(icon, 'group trigger carries compact icon slot')
+  assert.equal(icon.props['aria-hidden'], true)
+  assert.ok(findOne(icon, n => n.type === 'svg'), 'compact icon renders SVG glyph')
+  assert.ok(findOne(trigger, n => n.props?.className === 'mmgen-triggerLabel'), 'expanded label remains in trigger')
+  assert.ok(findOne(trigger, n => n.props?.className === 'mmgen-triggerSummary'), 'expanded summary remains in trigger')
+  m.unmount()
+})
+
 test('A2/A3 (panel → kind menu): Auto row + MenuGroup models + >4 search + bottom 管理生成模型… jump + back row, Esc/Back/Shift+Tab layer switch & focus return', async () => {
   const s = await setup({ locale: 'zh' })
   let jumpedTo = null
